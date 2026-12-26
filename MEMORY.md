@@ -3,7 +3,9 @@
 Memoria del proyecto entre sesiones. Máximo ~v50 líneas: resume o elimina 10 que ya no aporte.
 
 ## Estado actual
-— Revisor de escritorio Linux: `python3 herramientas/revisor/revisar.py`. Permite editar nombres de fotos nuevas o renombrar archivos del catálogo antes de confirmar el push a `develop`; no publica cambios ajenos al lote.
+— Revisor: «Cargar renombradas» lee `~/Descargas/catalogo/renombradas/` en lote, con caché CLIP/Qwen3-VL en `~/.local/share/revisor-tenis/` y un Ollama privado por lote. Reutiliza el ejecutable y ONNX Runtime de Nexo. Las sugerencias para REF son editables; nunca deducir precio o tallas por IA.
+— Revisor Linux: `python3 herramientas/revisor/revisar.py`. «Revisar y publicar» incluye todo el proyecto, incluso sin lote. «Buscar duplicados» compara varias vistas y muestra la fecha de alta de cada foto en Git, siguiendo renombrados. Las bajas se marcan manualmente.
+— Louis Vuitton agrupa `LOUIS VUITTON`, `LUIS VUITTON` y `LV`. Normalizar el nombre visible sin cambiar los archivos.
 — Una ficha puede tener varias fotos del mismo color con tallas solapadas: mostrar un solo selector por color y talla, conservando la disponibilidad de las fotos de esa ficha.
 — Para nuevas fotos del mismo modelo y color, la última sustituye las anteriores: conservar su precio y sus tallas exactas, sin unir rangos. En el lote del 18 de diciembre, Shox R4 1113 H blanco/azul quedó en 40–44 y Superstar 685 D en 36 y 37.
 — Lote del 17 de diciembre: nueve fotos renombradas con color. Vans Hylane tiene solo tallas 39 y 42; se conservaron las dos fotos de New Balance 9060 695 H (36–44 y 40–44).

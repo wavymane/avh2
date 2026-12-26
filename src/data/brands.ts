@@ -10,6 +10,7 @@ const aliases: Record<string, string[]> = {
   Vans: ["VANS"],
   Timberland: ["TIMBERLAND"],
   Valentino: ["VALENTINO"],
+  "Louis Vuitton": ["LOUIS VUITTON", "LUIS VUITTON", "LV"],
   "Alexander McQueen": ["ALEXANDER MC", "ALEXANDER MCQUEEN"],
   Bape: ["BAPE"],
   "Dolce & Gabbana": ["DOLCE & GABBANA", "DOLCE GABBANA"],

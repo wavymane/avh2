@@ -105,10 +105,10 @@ class Decision:
         return f'Añadir: {self.name}'
 
 
-def commit_message(decisions):
-    counts = Counter(d.action for d in decisions)
-    parts = [f'{verb} {counts[action]}' for action, verb in [('add', 'add'), ('replace', 'replace'), ('delete', 'remove')] if counts[action]]
-    return 'chore: update catalog photos (' + ', '.join(parts) + ')'
+def commit_message(changes):
+    counts = Counter(status for status, _ in changes)
+    parts = [f'{verb} {counts[status]}' for status, verb in [('A', 'add'), ('M', 'update'), ('D', 'remove')] if counts[status]]
+    return 'chore: update catalog project' + (' (' + ', '.join(parts) + ')' if parts else '')
 
 
 class Repository:
@@ -117,9 +117,12 @@ class Repository:
         self.folder = self.root / 'public/imagenes'
         self.state = Path(self.git('rev-parse', '--absolute-git-dir')) / 'photo-review-pending.json'
 
-    def git(self, *args):
+    def git(self, *args, index=None):
+        env = {**os.environ, 'GIT_TERMINAL_PROMPT': '0'}
+        if index:
+            env['GIT_INDEX_FILE'] = str(index)
         proc = subprocess.run(['git', '--literal-pathspecs', *args], cwd=self.root, capture_output=True,
-                              text=True, errors='replace', env={**os.environ, 'GIT_TERMINAL_PROMPT': '0'})
+                              text=True, errors='replace', env=env)
         if proc.returncode:
             raise ValueError((proc.stderr or proc.stdout).strip() or 'No se pudo ejecutar Git.')
         return proc.stdout.strip()
@@ -156,12 +159,29 @@ class Repository:
                 if path in touched:
                     raise ValueError(f'Dos decisiones afectan a {path.name}. Revisa el lote.')
                 touched[path] = d
-        if touched:
-            names = [str(p.relative_to(self.root)) for p in touched]
-            status = self.git('status', '--porcelain', '--ignored', '--untracked-files=all', '--', *names)
-            if status:
-                raise ValueError(f'Hay cambios locales previos en archivos del lote. No se incluirán:\n{status}')
         return touched, writes
+
+    def preview(self, decisions):
+        self.branch_check()
+        touched, writes = self.plan(decisions)
+        head = self.git('rev-parse', 'HEAD')
+        if self.git('ls-files', '-u'):
+            raise ValueError('Resuelve los conflictos de Git antes de publicar.')
+        # Simular el lote sobre el proyecto completo sin cambiar el índice del usuario.
+        with tempfile.TemporaryDirectory(dir=self.state.parent) as tmp:
+            index = Path(tmp) / 'index'
+            self.git('read-tree', head, index=index)
+            self.git('add', '-A', '--', '.', index=index)
+            for path in touched:
+                name = str(path.relative_to(self.root))
+                if path in writes:
+                    blob = self.git('hash-object', '-w', '--path', name, '--', str(writes[path]))
+                    self.git('update-index', '--add', '--cacheinfo', '100644', blob, name, index=index)
+                else:
+                    self.git('update-index', '--force-remove', '--', name, index=index)
+            tree = self.git('write-tree', index=index)
+        raw = self.git('diff', '--name-status', '--no-renames', '-z', head, tree).split('\0')
+        return (head, tree), list(zip(raw[::2], raw[1::2]))
 
     def remote_head(self):
         result = self.git('ls-remote', '--exit-code', 'origin', 'refs/heads/develop')
@@ -176,22 +196,27 @@ class Repository:
         self.state.unlink()
         return commit
 
-    def publish(self, decisions, message, author, email):
+    def publish(self, decisions, snapshot, message, author, email):
         self.branch_check()
         if self.state.exists():
             raise ValueError('Hay un commit anterior pendiente de subir.')
-        touched, writes = self.plan(decisions)
-        if not touched:
-            return None
+        head, tree = snapshot
         if not message.strip() or not author.strip() or not email.strip():
             raise ValueError('Completa el mensaje, el nombre y el correo del autor.')
-        head = self.git('rev-parse', 'HEAD')
         if self.remote_head() != head:
             raise ValueError('develop y origin/develop no coinciden. Sincronízalas antes de publicar; no se subirán otros commits.')
-        self.plan(decisions)
-        paths = [str(p.relative_to(self.root)) for p in touched]
+        current, changes = self.preview(decisions)
+        if current != snapshot:
+            raise ValueError('El proyecto cambió desde el resumen. Vuelve a revisar los cambios.')
+        if not changes:
+            return None
+        touched, writes = self.plan(decisions)
         with tempfile.TemporaryDirectory(dir=self.state.parent) as directory:
             backup = Path(directory)
+            index = self.state.parent / 'index'
+            saved_index = backup / 'index'
+            if index.exists():
+                shutil.copy2(index, saved_index)
             originals = {p for p in touched if p.exists()}
             for p in originals:
                 shutil.copy2(p, backup / p.name)
@@ -209,11 +234,16 @@ class Repository:
                         temp.unlink(missing_ok=True)
                 for p in originals - writes.keys():
                     p.unlink()
-                self.git('add', '-A', '--', *paths)
-                self.git('-c', f'user.name={author}', '-c', f'user.email={email}', 'commit', '--only', '-m', message, '--', *paths)
+                self.git('add', '-A', '--', '.')
+                if self.git('write-tree') != tree:
+                    raise ValueError('Los archivos cambiaron durante la publicación. Revisa el resumen.')
+                self.git('-c', f'user.name={author}', '-c', f'user.email={email}', 'commit', '-m', message)
             except Exception:
                 if self.git('rev-parse', 'HEAD') == head:
-                    self.git('reset', '-q', head, '--', *paths)
+                    if saved_index.exists():
+                        os.replace(saved_index, index)
+                    else:
+                        index.unlink(missing_ok=True)
                     for p in touched:
                         if p in originals:
                             shutil.copy2(backup / p.name, p)

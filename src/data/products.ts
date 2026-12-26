@@ -6,6 +6,7 @@ import type { Category, Product } from "@/types/product";
 
 function displayName(name: string): string {
   return name
+    .replace(/^(?:LUIS VUITTON|LV)(?=\s|$)/i, "LOUIS VUITTON")
     .replace(/(^|\s)NIÑ(?=\s|$)/giu, " ")
     .replace(/\b(?:D|H|Hombre)\b/gi, "")
     .replace(/(\d)[DH]\b/gi, "$1")

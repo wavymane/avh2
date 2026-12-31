@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { photoUrl } from "@/data/product-links";
 import { useRef, useState } from "react";
 
 type Props = { filename: string; name: string };
@@ -9,7 +10,7 @@ export default function ProductPhoto({ filename, name }: Props) {
   const [failed, setFailed] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
-  const src = `/imagenes/${encodeURIComponent(filename)}`;
+  const src = photoUrl(filename);
   const alt = name;
 
   return (

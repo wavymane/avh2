@@ -39,7 +39,7 @@ export async function getProductSlugs() {
   for (let i = 0; i < slugs.length; i += 6) {
     await Promise.all(slugs.slice(i, i + 6).map(async slug => {
       const { image } = pages.get(slug)!;
-      await sharp(path.join(process.cwd(), "public", "imagenes", image))
+      await sharp(path.join(process.cwd(), "public", image))
         .rotate().resize(600, 600, { fit: "contain", background: "white" })
         .jpeg({ quality: 78 }).toFile(path.join(directory, `${slug}.jpg`));
     }));

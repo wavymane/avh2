@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import ProductPhoto from "@/components/tienda/ProductPhoto";
 import SizeSelector from "@/components/tienda/SizeSelector";
-import { displayPrice, productUrl, storefront } from "@/data/product-links";
+import { displayPrice, photoUrl, productUrl, storefront } from "@/data/product-links";
 import { getProductPage, getProductSlugs } from "@/data/product-pages";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -37,7 +37,7 @@ export default async function ProductPage(props: Props) {
   const { product, color, image, name, url } = await detail(props);
   const schema = {
     "@context": "https://schema.org", "@type": "Product", name, url,
-    image: `${storefront}/imagenes/${encodeURIComponent(image)}`,
+    image: `${storefront}${photoUrl(image)}`,
     color: color ?? undefined, category: product.collection,
     offers: product.price === null ? undefined : {
       "@type": "Offer", url, price: product.price, priceCurrency: "COP",

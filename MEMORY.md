@@ -22,7 +22,7 @@ Memoria del proyecto entre sesiones. Máximo ~v50 líneas: resume o elimina 10 q
 — R1 DUNK LOW 1334 D cubre las tallas 36–44. El propietario confirmó que `R1 DUNK LOW` es Nike y que `AMIRI` se clasifica como marca propia.
 — Inventario actualizado: NIKE RETRO1 tiene dos fichas (36–39 y 41–44); JORDAN RETRO1 conserva su propia ficha (40–44).
 — `develop` es la rama fija para todos los cambios y la que se debe seleccionar en Vercel.
-— La portada Next.js lee las fotos de `public/imagenes/`. `pnpm dev` abre el entorno de desarrollo y `pnpm build` regenera el sitio estático en `out/` al cambiar las fotos.
+— La carpeta en `public/` define la colección: `zapatos`, `gafas`, `relojes` (también infantiles), `manillas` o `combos`. El revisor de calzado trabaja en `public/zapatos/`. `public/imagenes/` solo se consulta en el historial Git para identificar novedades. `pnpm build` regenera `out/`.
 
 ## Decisiones (y por qué)
 — Por indicación del propietario, `OFF-WHITE` y `OFF WHITE` se clasifican como Nike en este catálogo.

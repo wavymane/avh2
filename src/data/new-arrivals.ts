@@ -1,6 +1,10 @@
 import { execFile } from "node:child_process";
 import path from "node:path";
 import { promisify } from "node:util";
+import { photoFolders } from "./product-links";
+
+// Incluir la ubicación anterior para que la mudanza no cuente como lote nuevo.
+const inventoryPaths = ["imagenes", ...Object.values(photoFolders)].map(folder => `public/${folder}`);
 
 const run = promisify(execFile);
 export const isPhoto = (name: string) => /\.(jpe?g|png|webp|avif)$/i.test(name);
@@ -31,14 +35,14 @@ function snapshot(images: string[]) {
 }
 
 async function snapshotAt(commit: string) {
-  const files = await git("ls-tree", "-rz", "--name-only", commit, "--", "public/imagenes");
-  const photos = files.split("\0").filter(file => /^public\/imagenes\/[^/]+$/.test(file) && isPhoto(file));
+  const files = await git("ls-tree", "-rz", "--name-only", commit, "--", ...inventoryPaths);
+  const photos = files.split("\0").filter(file => inventoryPaths.includes(path.posix.dirname(file)) && isPhoto(file));
   return snapshot(photos.map(file => path.posix.basename(file)));
 }
 
 async function renamedPhotoKeys(older: string, newer?: string) {
   const changes = await git("diff", "--find-renames=100%", "--diff-filter=R", "--name-status", "-z",
-    older, ...(newer ? [newer] : []), "--", "public/imagenes");
+    older, ...(newer ? [newer] : []), "--", ...inventoryPaths);
   const fields = changes.split("\0");
   const keys = new Map<string, string>();
   for (let i = 0; i + 2 < fields.length; i += 3) {
@@ -54,7 +58,7 @@ export async function latestAdditions(images: string[]): Promise<Set<string>> {
   // Sigue la ficha actual hacia atrás si una edición cambió su clave.
   let currentKeys = new Map([...current.keys()].map(key => [key, key]));
   try {
-    const log = await git("log", "--first-parent", "--format=%H", "--", "public/imagenes");
+    const log = await git("log", "--first-parent", "--format=%H", "--", ...inventoryPaths);
     let newer = current;
     let newerCommit: string | undefined;
     for (const commit of log.trim().split(/\s+/).filter(Boolean)) {

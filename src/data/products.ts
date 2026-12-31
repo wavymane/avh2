@@ -2,15 +2,8 @@ import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { brandFor } from "./brands";
 import { isPhoto, latestAdditions, photoDetails } from "./new-arrivals";
+import { photoFolders } from "./product-links";
 import type { Category, Collection, Product } from "@/types/product";
-
-function collectionFor(name: string): Collection {
-  if (/^combos?\b/i.test(name)) return "Combos";
-  if (/^reloj(?:es)?\b/i.test(name)) return "Relojes";
-  if (/^gafas?\b/i.test(name)) return "Gafas de sol";
-  if (/^(?:manillas?|pulseras?)\b/i.test(name)) return "Manillas";
-  return "Zapatos";
-}
 
 function accessoryCategory(text: string): Category | null {
   switch (text.toLowerCase()) {
@@ -63,15 +56,23 @@ function parseSizes(text: string): Set<number> {
 }
 
 export async function getProducts(): Promise<Product[]> {
-  const entries = await readdir(path.join(process.cwd(), "public", "imagenes"), { withFileTypes: true });
-  const photos = entries.filter(entry => entry.isFile() && isPhoto(entry.name))
-    .map(entry => entry.name).sort((a, b) => a.localeCompare(b, "es", { numeric: true }));
+  const collections = Object.keys(photoFolders) as Collection[];
+  const groups = await Promise.all(collections.map(async collection => {
+    const folder = photoFolders[collection];
+    const entries = await readdir(path.join(process.cwd(), "public", folder), { withFileTypes: true })
+      .catch((error: NodeJS.ErrnoException) => {
+        if (error.code === "ENOENT") return [];
+        throw error;
+      });
+    return entries.filter(entry => entry.isFile() && isPhoto(entry.name))
+      .map(entry => ({ collection, filename: entry.name, image: `${folder}/${entry.name}` }));
+  }));
+  const photos = groups.flat().sort((a, b) => a.filename.localeCompare(b.filename, "es", { numeric: true }));
 
   const products = new Map<string, Product>();
-  const additions = await latestAdditions(photos);
-  for (const image of photos) {
-    const { name, priceText, sizeText, color, key } = photoDetails(image);
-    const collection = collectionFor(name);
+  const additions = await latestAdditions(photos.map(photo => photo.filename));
+  for (const { image, filename, collection } of photos) {
+    const { name, priceText, sizeText, color, key } = photoDetails(filename);
     const shoes = collection === "Zapatos";
     const model = shoes ? name : name.replace(/^(?:combos?|reloj(?:es)?|gafas?(?: de sol)?|manillas?|pulseras?)\s+/i, "");
     const entry: Product = products.get(key) ?? {
@@ -80,7 +81,7 @@ export async function getProducts(): Promise<Product[]> {
       name: shoes ? displayName(model) : model,
       brand: brandFor(model),
       collection,
-      footwearType: shoes ? footwearTypeFor(name, image) : null,
+      footwearType: shoes ? footwearTypeFor(name, filename) : null,
       image,
       colors: [],
       category: shoes ? null : accessoryCategory(sizeText),

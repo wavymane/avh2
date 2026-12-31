@@ -1,4 +1,12 @@
-import type { Product } from "@/types/product";
+import type { Collection, Product } from "@/types/product";
+
+export const photoFolders = {
+  Zapatos: "zapatos", Relojes: "relojes", "Gafas de sol": "gafas", Manillas: "manillas", Combos: "combos",
+} satisfies Record<Collection, string>;
+
+export function photoUrl(image: string) {
+  return `/${image.split("/").map(encodeURIComponent).join("/")}`;
+}
 
 export const storefront = "https://catalogo-de-tenis-tau.vercel.app";
 const pesos = new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 });

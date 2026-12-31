@@ -114,7 +114,7 @@ def commit_message(changes):
 class Repository:
     def __init__(self, root):
         self.root = root.resolve()
-        self.folder = self.root / 'public/imagenes'
+        self.folder = self.root / 'public/zapatos'
         self.state = Path(self.git('rev-parse', '--absolute-git-dir')) / 'photo-review-pending.json'
 
     def git(self, *args, index=None):

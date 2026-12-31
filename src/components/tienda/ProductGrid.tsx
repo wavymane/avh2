@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { Product } from "@/types/product";
+import type { Collection, Product } from "@/types/product";
 import SizeGuide from "./SizeGuide";
 import CategoryFilter, { matchesSizes, useCategory } from "./CategoryFilter";
 import SizeFilterControls, { selectStyle } from "./SizeFilterControls";
@@ -52,11 +52,32 @@ function ProductCard({ product }: { product: Product }) {
   </article>;
 }
 
+const icons: Record<Collection | "Todo", string> = {
+  Todo: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+  Zapatos: "M2 17V9l2-3c2 3 4 3 6 0l5 5 5 2q2 1 2 4v1H2z M2 15h20 M10 10l2-2m1 4 2-2",
+  Relojes: "M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M8 6l1-4h6l1 4M8 18l1 4h6l1-4M12 8v4l3 1",
+  "Gafas de sol": "M2 10l2-5h2m16 5-2-5h-2M2 10h8v3a4 4 0 0 1-8 0zM14 10h8v3a4 4 0 0 1-8 0zM10 12q2-2 4 0",
+  Manillas: "M4 8a9 9 0 1 0 16 0 M4 8a8 4 0 1 0 16 0 8 4 0 1 0-16 0 M12 12v3m-2 2 2-2 2 2-2 2z",
+  Combos: "M2 8h20v4H2z M4 12v9h16v-9 M12 8v13 M12 8C1 8 6-4 12 8c6-12 11 0 0 0",
+};
+
 export default function ProductGrid({ products }: { products: Product[] }) {
-  const { collection } = useCategory();
+  const { collection, selectCollection } = useCategory();
   const selected = collection ? products.filter(product => product.collection === collection) : products;
-  return <section id="modelos" aria-label="Catálogo" className="min-h-60 scroll-mt-20 pt-3">
+  return <section id="modelos" aria-label="Catálogo" className="min-h-60 scroll-mt-16 pt-5">
     <h2 className="sr-only">{collection ?? "Todo el catálogo"}</h2>
+    <nav aria-label="Explorar colecciones" className="collection-strip">
+      {(Object.keys(icons) as (keyof typeof icons)[]).map(label => {
+        const value = label === "Todo" ? null : label;
+        return <button key={label} type="button" aria-pressed={collection === value}
+          aria-controls="resultados" onClick={() => selectCollection(value)}>
+          <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+            <path d={icons[label]} />
+          </svg>
+          {label}
+        </button>;
+      })}
+    </nav>
     <Results key={collection ?? "all"} products={selected} />
   </section>;
 }

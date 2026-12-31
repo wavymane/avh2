@@ -36,11 +36,137 @@
   line-height: 1;
   border-block: 1px solid var(--color-neutral-200);
 }
-.menu-brand p:first-child { font-size: 14cqi; letter-spacing: -.045em; }
-.menu-brand p:first-child span { font-size: .8em; margin-inline: .04em; }
-.menu-brand svg, .menu-brand span { color: light-dark(#946325, #e1bd80); }
+.wordmark { white-space: nowrap; letter-spacing: -.045em; }
+.wordmark span { font-size: .8em; margin-inline: .04em; }
+.menu-brand .wordmark { font-size: 14cqi; }
+.menu-brand svg, .wordmark span { color: light-dark(#946325, #e1bd80); }
 .menu-brand svg { width: 5cqi; flex: none; }
-.menu-brand p:last-child { font-size: 10.5cqi; color: light-dark(var(--accent), #e6c796); }
+.menu-brand .signature { font-size: 10.5cqi; color: light-dark(var(--accent), #e6c796); }
+
+.store-intro, .store-hero {
+  background: var(--ink);
+  color: var(--ivory);
+  text-align: center;
+  line-height: 1;
+}
+:is(.store-intro, .store-hero) :is(.wordmark span, .signature) { color: #edcb90; }
+.store-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-content: center;
+  pointer-events: none;
+  font-size: clamp(4rem, 15vw, 8rem);
+  background: radial-gradient(ellipse at center, #1e3955, var(--ink) 68%);
+  animation: intro-out 1s ease-in forwards;
+}
+.store-intro .signature { font-size: .54em; }
+@keyframes intro-out {
+  0%, 76% { opacity: 1; }
+  100% { opacity: 0; visibility: hidden; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .store-intro .wordmark { animation: brand-in 300ms ease-out both; }
+  .store-intro .signature { animation: brand-in 280ms 130ms ease-out both; }
+  @keyframes brand-in { from { opacity: 0; transform: translateY(10px); } }
+}
+body:focus-within .store-intro { visibility: hidden; }
+
+.store-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin-top: 1rem;
+  border-radius: 1.5rem;
+  box-shadow: 0 10px 30px #07172a14;
+}
+.store-hero img {
+  width: 100%;
+  mask-image: linear-gradient(to top, transparent, black 14%);
+}
+.hero-copy { padding: .5rem 0 1.75rem; }
+.hero-copy p {
+  color: #f2dab0;
+  font-size: clamp(.625rem, 1vw, .75rem);
+  text-transform: uppercase;
+  letter-spacing: .24em;
+}
+.hero-copy h1 {
+  display: grid;
+  margin-block: .8rem 1.25rem;
+  font-size: clamp(3.75rem, 13vw, 5.5rem);
+}
+.hero-copy .signature, .store-intro .signature {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .32em;
+  font-size: .55em;
+}
+:is(.hero-copy,.store-intro) .signature::before,
+:is(.hero-copy,.store-intro) .signature::after {
+  content: "";
+  width: .85em;
+  height: 1px;
+  background: #edcb9080;
+}
+.hero-copy a {
+  display: inline-flex;
+  align-items: center;
+  gap: 1rem;
+  padding: .94rem 1.5rem;
+  color: var(--ink);
+  background: #edcb90;
+  font-size: .875rem;
+  font-weight: 600;
+}
+.hero-copy a:focus-visible { outline-color: var(--ivory); }
+.collection-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0,1fr));
+  gap: .5rem;
+  margin-bottom: 1rem;
+}
+.collection-strip button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  font-size: .8rem;
+  font-weight: 500;
+  padding: .85rem 0;
+  cursor: pointer;
+  background: var(--color-white);
+  border: 1px solid var(--color-neutral-200);
+  border-radius: 1rem;
+}
+.collection-strip button[aria-pressed="true"] {
+  background: var(--ink);
+  border-color: #cba56b;
+  color: var(--ivory);
+}
+.collection-strip button[aria-pressed="true"] svg { color: #edcb90; }
+@media (hover: hover) {
+  .hero-copy a:hover { background: var(--ivory); }
+  .collection-strip button:hover { border-color: var(--brass); }
+}
+@media (min-width: 40rem) {
+  .store-hero { display: flex; align-items: center; margin-top: 1.5rem; }
+  .store-hero img {
+    order: 2;
+    width: 60%;
+    mask-image: linear-gradient(to right, transparent, black 12%);
+  }
+  .hero-copy { width: 40%; padding: 1.25rem 0 1.25rem 3%; }
+  .hero-copy h1 { font-size: min(8.4vw, 6.25rem); margin-block: 1.5vw 2vw; }
+  .collection-strip { grid-template-columns: repeat(6, minmax(0,1fr)); }
+}
+@media (min-width: 60rem) {
+  .collection-strip { gap: .875rem; }
+  .collection-strip button { flex-direction: row; gap: .75rem; font-size: .9rem; padding-block: 1.15rem; }
+}
 .collection[aria-pressed="true"] {
   background: var(--ink);
   color: var(--ivory);

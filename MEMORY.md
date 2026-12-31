@@ -3,6 +3,7 @@
 Memoria del proyecto entre sesiones. Máximo ~v50 líneas: resume o elimina 10 que ya no aporte.
 
 ## Estado actual
+— Intro de 1 s en el layout compartido (`Brand.tsx` y `globals.css`): se reproduce al abrir o recargar, no al filtrar. Portada `public/portada.webp` compuesta con fotos del catálogo y accesos a las cinco colecciones en `ProductGrid.tsx`.
 — WhatsApp: `product-links.ts` arma el pedido y la URL por producto y color. `/producto/[slug]/` exporta Open Graph y JSON-LD. `product-pages.ts` genera miniaturas JPEG de 600 × 600 con sharp al compilar; no versionarlas. Validar en WhatsApp después de publicar.
 — Revisor: «Cargar renombradas» lee `~/Descargas/catalogo/renombradas/` en lote, con caché CLIP/Qwen3-VL en `~/.local/share/revisor-tenis/` y un Ollama privado por lote. Reutiliza el ejecutable y ONNX Runtime de Nexo. Las sugerencias para REF son editables; nunca deducir precio o tallas por IA.
 — Revisor Linux: `python3 herramientas/revisor/revisar.py`. «Revisar y publicar» incluye todo el proyecto, incluso sin lote. «Buscar duplicados» compara varias vistas y muestra la fecha de alta de cada foto en Git, siguiendo renombrados. Las bajas se marcan manualmente.

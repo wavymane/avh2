@@ -1,16 +1,15 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { Allura, Cormorant_Garamond } from "next/font/google";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Wordmark, Signature } from "./Brand";
+import { photoFolders } from "@/data/product-links";
 import type { Collection } from "@/types/product";
 import { useCategory } from "./CategoryFilter";
 import Sidebar, { closeSidebar } from "./Sidebar";
 
-const collections: (Collection | null)[] = [null, "Zapatos", "Relojes", "Gafas de sol", "Manillas", "Combos"];
-const wordmark = Cormorant_Garamond({ subsets: ["latin"], weight: "600", style: "italic" });
-const signature = Allura({ subsets: ["latin"], weight: "400" });
+const collections: (Collection | null)[] = [null, ...Object.keys(photoFolders) as Collection[]];
 
 function applyTheme(theme: "light" | "dark") {
   const root = document.documentElement;
@@ -70,7 +69,7 @@ export default function StoreHeader() {
     return <header className="border-b border-neutral-200 bg-white">
       <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">
         <Link href="/" className="rounded-full border border-neutral-300 px-4 py-2 text-sm hover:border-(--brass)">← Ver catálogo</Link>
-        <span className={`${wordmark.className} text-3xl`}>A&amp;V H²</span>
+        <div className="text-3xl"><Wordmark /></div>
       </div>
     </header>;
   }
@@ -88,11 +87,11 @@ export default function StoreHeader() {
         </button>
         <Sidebar dialog={menu} id="menu-catalogo" side="left" title="Menú">
             <div className="menu-brand">
-              <p className={wordmark.className}>A<span>&amp;</span>V H²</p>
+              <Wordmark />
               <svg aria-hidden="true" viewBox="0 0 16 56" fill="currentColor">
                 <path d="M7.5 0h1v17h-1zm0 39h1v17h-1zM8 18Q9 27 16 28Q9 29 8 38Q7 29 0 28Q7 27 8 18" />
               </svg>
-              <p className={signature.className}>a tu estilo</p>
+              <Signature />
             </div>
             <nav aria-label="Colecciones" className="grid gap-2">
               {collections.map(name => (
@@ -101,7 +100,7 @@ export default function StoreHeader() {
                   onClick={() => {
                     selectCollection(name);
                     closeSidebar(menu.current);
-                    window.scrollTo({ top: 0, behavior: "instant" });
+                    document.getElementById("modelos")?.scrollIntoView({ behavior: "instant" });
                   }}>
                   {name ?? "Todo el catálogo"}
                   <span aria-hidden="true">{collection === name ? "✓" : "→"}</span>
@@ -114,6 +113,7 @@ export default function StoreHeader() {
               <ThemePicker />
             </div>
         </Sidebar>
+        <a href="#inicio" aria-label="A&V H² · Volver al inicio" className="hidden text-3xl md:block"><Wordmark /></a>
         <div role="search" className="relative min-w-0 grow">
           <input type="search" aria-label="Buscar por producto, referencia o marca" placeholder={collection ? `Buscar en ${collection.toLowerCase()}` : "Buscar en el catálogo"} aria-controls="resultados"
             className="w-full rounded-full border border-neutral-300 bg-neutral-50 px-4 py-2 text-sm"

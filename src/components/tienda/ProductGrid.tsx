@@ -2,15 +2,15 @@
 
 import { useState } from "react";
 import type { Product } from "@/types/product";
+import SizeGuide from "./SizeGuide";
 import CategoryFilter, { matchesSizes, useCategory } from "./CategoryFilter";
 import SizeFilterControls, { selectStyle } from "./SizeFilterControls";
 import ProductPhoto from "./ProductPhoto";
 import SizeSelector from "./SizeSelector";
+import { displayPrice } from "@/data/product-links";
 import ColorSwatch from "./ColorSwatch";
 import ProductBadges from "./ProductBadges";
 import FilterBar from "./FilterBar";
-
-const pesos = new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 });
 
 function searchText(text: string) {
   return text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
@@ -30,13 +30,16 @@ function ProductCard({ product }: { product: Product }) {
   return <article id={`modelo-${product.id}`} tabIndex={-1} className="scroll-mt-32 overflow-hidden rounded-2xl border border-neutral-200 bg-white">
     <div className="relative">
       <ProductPhoto key={photo} filename={photo} name={color ? `${product.name}, ${color}` : product.name} />
-      {product.isNew && <span className="pointer-events-none absolute left-3 top-3 rounded-full bg-emerald-800 px-2.5 py-1 text-xs font-semibold text-[#fff]">Nuevo</span>}
+      {product.isNew && <span className="pointer-events-none absolute left-3 top-3 rounded-full bg-(--accent) px-2.5 py-1 text-xs font-semibold text-(--ivory)">Nuevo</span>}
     </div>
     <div className="p-5">
-      <ProductBadges brand={product.brand} category={product.category} />
-      <div className="flex items-baseline justify-between gap-3">
-        <h3 className="text-xl font-semibold">{product.name}</h3>
-        <span className="text-right text-sm font-medium">{product.price === null ? "Precio por confirmar" : pesos.format(product.price * 1.8)}</span>
+      {product.collection === "Zapatos" ? <ProductBadges brand={product.brand} category={product.category} /> :
+        <p className="mb-2 text-xs font-medium tracking-wider text-neutral-600 uppercase">
+          {product.collection}{product.category && ` · ${product.category}`}
+        </p>}
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="text-lg font-semibold">{product.name}</h3>
+        <span className="text-sm font-medium">{displayPrice(product.price)}</span>
       </div>
       {product.colors.length > 0 && <fieldset className="mt-3">
         <legend className="text-sm">Color</legend>
@@ -44,34 +47,56 @@ function ProductCard({ product }: { product: Product }) {
           <ColorSwatch key={option.name} name={option.name} selected={option.name === color} onSelect={() => setColor(option.name)} />
         )}</div>
       </fieldset>}
-      <SizeSelector key={color} variants={product.variants.filter(variant => variant.color === color)} model={product.name} />
+      <SizeSelector key={color} product={product} color={color} />
     </div>
   </article>;
 }
 
 export default function ProductGrid({ products }: { products: Product[] }) {
-  const { filter, sizeFilter, brand, setBrand, query } = useCategory();
+  const { collection } = useCategory();
+  const selected = collection ? products.filter(product => product.collection === collection) : products;
+  return <section id="modelos" aria-label="Catálogo" className="min-h-60 scroll-mt-20 pt-3">
+    <h2 className="sr-only">{collection ?? "Todo el catálogo"}</h2>
+    <Results key={collection ?? "all"} products={selected} />
+  </section>;
+}
+
+function Results({ products }: { products: Product[] }) {
+  const { collection, selectCollection, filter, setFilter, sizeFilter, setSizeFilter, brand, setBrand, query } = useCategory();
+  const shoes = collection === null || collection === "Zapatos";
+  const [guide, setGuide] = useState(false);
   const terms = searchText(query).trim().split(/\s+/).filter(Boolean);
   const brands = [...new Set(products.map(product => product.brand))].sort((a, b) => a.localeCompare(b, "es"));
   const [order, setOrder] = useState("default");
   const [footwearType, setFootwearType] = useState("Todos");
   const [onlyNew, setOnlyNew] = useState(false);
   const [selectedTones, setSelectedTones] = useState<string[]>([]);
+  function resetFilters() {
+    setFilter("Todos");
+    setSizeFilter({ mode: "all" });
+    setBrand("");
+    setFootwearType("Todos");
+    setOnlyNew(false);
+    setSelectedTones([]);
+    setOrder("default");
+  }
   const tones = [...new Set(products.flatMap(product => product.colors.flatMap(option => colorTones(option.name))))]
     .sort((a, b) => a.localeCompare(b, "es"));
   const newCount = products.filter(product => product.isNew).length;
   const availableSizes = (product: Product) => product.variants.filter(v => v.stock > 0).map(v => v.size);
   const sizes = [...new Set(products.flatMap(availableSizes))].sort((a, b) => a - b);
   const matchingProducts = products.filter(product => {
-    const text = searchText(`${product.name} ${product.brand}`);
+    const text = searchText(`${product.collection} ${product.name} ${product.brand} ${product.category ?? ""}`);
     return (footwearType === "Todos" || product.footwearType === footwearType)
       && (!onlyNew || product.isNew) && terms.every(term => text.includes(term)) && (filter === "Todos" || product.category === filter)
       && (!brand || product.brand === brand) && matchesSizes(availableSizes(product), sizeFilter);
   });
-  const visible = selectedTones.length === 0 ? matchingProducts : matchingProducts.flatMap(product => {
+  const visible = selectedTones.length === 0 && sizeFilter.mode === "all" ? matchingProducts : matchingProducts.flatMap(product => {
+    if (!product.colors.length && !selectedTones.length) return [product];
     const colors = product.colors.filter(option => {
       const tones = colorTones(option.name);
       if (!selectedTones.every(tone => tones.includes(tone))) return false;
+      if (product.collection !== "Zapatos") return true;
       return product.variants.some(variant => variant.color === option.name && variant.stock > 0
         && matchesSizes([variant.size], sizeFilter));
     });
@@ -81,12 +106,25 @@ export default function ProductGrid({ products }: { products: Product[] }) {
     if (a.price === null || b.price === null) return Number(a.price === null) - Number(b.price === null);
     return order === "ascending" ? a.price - b.price : b.price - a.price;
   });
+  if (!products.length) return <>
+    <FilterBar count={0} onReset={resetFilters}><p>Sin productos en esta colección.</p></FilterBar>
+    <div id="resultados" aria-live="polite">
+      <span className="sr-only">Sin productos en esta colección.</span>
+      <button type="button" onClick={() => selectCollection(null)}
+        className="cursor-pointer rounded-full border border-neutral-300 px-4 text-sm hover:border-neutral-600">Ver todo</button>
+    </div>
+  </>;
   return <>
-    <h2 id="modelos" className="mb-5 scroll-mt-32 text-3xl font-semibold tracking-tight">Explorar modelos <span aria-live="polite" className="text-base text-neutral-500">{filter} ({visible.length})</span>{" "}
-      <span className="inline-block rounded-full bg-emerald-100 px-2 py-1 align-middle text-xs font-semibold tracking-normal text-emerald-950">{newCount} {newCount === 1 ? "nuevo" : "nuevos"}</span>
-    </h2>
-    <FilterBar>
-      <CategoryFilter inFilterBar />
+    <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
+      <span aria-live="polite" className="text-neutral-600">{visible.length} {visible.length === 1 ? "producto" : "productos"}</span>
+      {newCount > 0 && <span className="rounded-full bg-[#ebd7b5] px-2 py-1 text-xs font-semibold text-(--ink)">{newCount} {newCount === 1 ? "nuevo" : "nuevos"}</span>}
+      {shoes && <button type="button" aria-expanded={guide} onClick={() => setGuide(!guide)}
+        className="ml-auto cursor-pointer underline underline-offset-4 hover:text-neutral-600">{guide ? "Cerrar guía" : "Guía de tallas"}</button>}
+    </div>
+    {shoes && guide && <SizeGuide sizes={sizes} />}
+    <FilterBar count={visible.length} onReset={resetFilters}>
+      {products.some(product => product.category) && <CategoryFilter />}
+      {shoes && <>
       <label>Tipo de calzado
         <select className={selectStyle} value={footwearType} onChange={event => setFootwearType(event.target.value)}>
           <option>Todos</option>
@@ -96,7 +134,8 @@ export default function ProductGrid({ products }: { products: Product[] }) {
         </select>
       </label>
       <SizeFilterControls sizes={sizes} />
-      <fieldset className="max-w-72">
+      </>}
+      <fieldset>
         <legend>Colores</legend>
         <select aria-label="Añadir color al filtro" aria-controls="resultados" value="" className={selectStyle}
           onChange={event => setSelectedTones([...selectedTones, event.target.value])}>
@@ -114,9 +153,9 @@ export default function ProductGrid({ products }: { products: Product[] }) {
       </fieldset>
       <button type="button" role="switch" aria-checked={onlyNew} aria-controls="resultados"
         onClick={() => setOnlyNew(active => !active)}
-        className="group flex min-h-10 cursor-pointer items-center justify-between gap-3 self-end rounded-lg border border-neutral-300 px-3 py-2 text-left font-medium hover:border-neutral-500">
+        className="group flex min-h-10 cursor-pointer items-center justify-between gap-3 self-end rounded-lg border border-neutral-300 px-3 py-2 text-left font-medium hover:border-(--brass)">
         Últimos agregados
-        <span aria-hidden="true" className="flex h-6 w-11 shrink-0 items-center rounded-full bg-neutral-500 p-0.5 group-aria-checked:bg-emerald-700 motion-safe:transition-colors motion-safe:duration-200">
+        <span aria-hidden="true" className="flex h-6 w-11 shrink-0 items-center rounded-full bg-neutral-500 p-0.5 group-aria-checked:bg-(--accent) motion-safe:transition-colors motion-safe:duration-200">
           <span className="size-5 rounded-full bg-[#fff] group-aria-checked:translate-x-5 motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out" />
         </span>
       </button>
@@ -128,13 +167,13 @@ export default function ProductGrid({ products }: { products: Product[] }) {
       </label>
       <label>Ordenar por precio
         <select className={selectStyle} value={order} onChange={event => setOrder(event.target.value)}>
-          <option value="default">Orden del catálogo</option>
+          <option value="default">Predeterminado</option>
           <option value="ascending">Menor a mayor</option>
           <option value="descending">Mayor a menor</option>
         </select>
       </label>
     </FilterBar>
-    {!visible.length && <p>No encontramos modelos. Prueba otro texto o cambia los filtros.</p>}
+    {!visible.length && <p>No encontramos productos. Prueba otro texto o cambia los filtros.</p>}
     <div id="resultados" className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
       {visible.map(product => <ProductCard key={product.id} product={product} />)}
     </div>

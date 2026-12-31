@@ -2,7 +2,25 @@ import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { brandFor } from "./brands";
 import { isPhoto, latestAdditions, photoDetails } from "./new-arrivals";
-import type { Category, Product } from "@/types/product";
+import type { Category, Collection, Product } from "@/types/product";
+
+function collectionFor(name: string): Collection {
+  if (/^combos?\b/i.test(name)) return "Combos";
+  if (/^reloj(?:es)?\b/i.test(name)) return "Relojes";
+  if (/^gafas?\b/i.test(name)) return "Gafas de sol";
+  if (/^(?:manillas?|pulseras?)\b/i.test(name)) return "Manillas";
+  return "Zapatos";
+}
+
+function accessoryCategory(text: string): Category | null {
+  switch (text.toLowerCase()) {
+    case "dama": return "Mujer";
+    case "caballero": return "Hombre";
+    case "unisex": return "Unisex";
+    case "niños": return "Niños";
+    default: return null;
+  }
+}
 
 function displayName(name: string): string {
   return name
@@ -53,24 +71,32 @@ export async function getProducts(): Promise<Product[]> {
   const additions = await latestAdditions(photos);
   for (const image of photos) {
     const { name, priceText, sizeText, color, key } = photoDetails(image);
-    const available = parseSizes(sizeText);
-    const first = Math.min(36, ...available);
-    const last = available.size && Math.max(...available) < 36 ? 35 : Math.max(44, ...available);
+    const collection = collectionFor(name);
+    const shoes = collection === "Zapatos";
+    const model = shoes ? name : name.replace(/^(?:combos?|reloj(?:es)?|gafas?(?: de sol)?|manillas?|pulseras?)\s+/i, "");
     const entry: Product = products.get(key) ?? {
       id: key.replace(/\s/g, "-"),
       isNew: additions.has(key),
-      name: displayName(name),
-      brand: brandFor(name),
-      footwearType: footwearTypeFor(name, image),
+      name: shoes ? displayName(model) : model,
+      brand: brandFor(model),
+      collection,
+      footwearType: shoes ? footwearTypeFor(name, image) : null,
       image,
       colors: [],
-      category: null,
-      price: /^\d+$/.test(priceText) ? Number(priceText) : null,
+      category: shoes ? null : accessoryCategory(sizeText),
+      price: /^\d+$/.test(priceText) ? Math.round(Number(priceText) * (shoes ? 1.8 : 1)) : null,
       variants: [],
     };
     if (color && !entry.colors.some(option => option.name === color)) {
       entry.colors.push({ name: color, image });
     }
+    if (!shoes) {
+      products.set(key, entry);
+      continue;
+    }
+    const available = parseSizes(sizeText);
+    const first = Math.min(36, ...available);
+    const last = available.size && Math.max(...available) < 36 ? 35 : Math.max(44, ...available);
     for (let size = first; size <= last; size++) {
       const variant = entry.variants.find(option => option.color === color && option.size === size);
       if (!variant) entry.variants.push({ size, color, stock: available.has(size) ? 1 : 0 });

@@ -3,16 +3,18 @@
 Memoria del proyecto entre sesiones. Máximo ~v50 líneas: resume o elimina 10 que ya no aporte.
 
 ## Estado actual
+— WhatsApp: `product-links.ts` arma el pedido y la URL por producto y color. `/producto/[slug]/` exporta Open Graph y JSON-LD. `product-pages.ts` genera miniaturas JPEG de 600 × 600 con sharp al compilar; no versionarlas. Validar en WhatsApp después de publicar.
 — Revisor: «Cargar renombradas» lee `~/Descargas/catalogo/renombradas/` en lote, con caché CLIP/Qwen3-VL en `~/.local/share/revisor-tenis/` y un Ollama privado por lote. Reutiliza el ejecutable y ONNX Runtime de Nexo. Las sugerencias para REF son editables; nunca deducir precio o tallas por IA.
 — Revisor Linux: `python3 herramientas/revisor/revisar.py`. «Revisar y publicar» incluye todo el proyecto, incluso sin lote. «Buscar duplicados» compara varias vistas y muestra la fecha de alta de cada foto en Git, siguiendo renombrados. Las bajas se marcan manualmente.
 — Louis Vuitton agrupa `LOUIS VUITTON`, `LUIS VUITTON` y `LV`. Normalizar el nombre visible sin cambiar los archivos.
 — Una ficha puede tener varias fotos del mismo color con tallas solapadas: mostrar un solo selector por color y talla, conservando la disponibilidad de las fotos de esa ficha.
 — Para nuevas fotos del mismo modelo y color, la última sustituye las anteriores: conservar su precio y sus tallas exactas, sin unir rangos. En el lote del 18 de diciembre, Shox R4 1113 H blanco/azul quedó en 40–44 y Superstar 685 D en 36 y 37.
 — Lote del 17 de diciembre: nueve fotos renombradas con color. Vans Hylane tiene solo tallas 39 y 42; se conservaron las dos fotos de New Balance 9060 695 H (36–44 y 40–44).
-— La tienda se llama «A&V H²» y su eslogan es «a tu estilo». Solo el nombre y el eslogan llevan cursiva.
+— Inicio: menú izquierdo (A&V H² y «a tu estilo» en horizontal, Cormorant Garamond y Allura, colecciones y tema), búsqueda y filtros en tiempo real a la derecha. Paneles de 180 ms y cambio de tema de 140 ms. Paleta marfil, azul marino, dorado y verde.
+— Accesorios al 31 de diciembre: RELOJ (64 + 49 de niños), GAFAS DE SOL (19, incluidas Prada G018 y G019 a $24.000), MANILLA (28), COMBO (5). Formato `TIPO MODELO REF ID_PRECIO_Dama|Caballero|Unisex|Niños|UNICA_color-Tono.jpeg`. Accesorios al precio del archivo; solo zapatos ×1,8. `Product.price` es el precio final en COP.
 — Lote de siete fotos del 16 de diciembre: las referencias 144 D y 425 D quedaron como Alexander McQueen Oversized; Puma 475 H conserva `REF` porque no se confirmó el modelo exacto.
 — Se conservaron las ocho fotos de Adidas Fashion Dama con la identificación LK del proveedor y sus colores en una ficha propia. Nike REF 358 H y REF 362 H conservan su referencia y tallas 40–44.
-— El selector Categoría de la barra de filtros comparte selección con la cabecera: Todos, Mujer, Hombre, Unisex y Niños.
+— En «Todo el catálogo» y «Zapatos» se muestran «Para quién», tipo de calzado, talla exacta o rango y guía de tallas. Ocultarlos solo en las colecciones de accesorios.
 — El filtro Colores combina tonos de una misma variante con stock; al filtrar por talla, la foto y las opciones de color corresponden a variantes disponibles en esa talla o rango.
 — De las 100 fotos revisadas, 50 tienen modelo identificado y las otras 50 usan `MARCA REF número` con su color. Para asignar marca se revisa el zapato, no la caja: REF 540 muestra Puma sobre una caja Nike; REF 753 y REF 1449 muestran Nike.
 — El lote de 44 fotos (Adidas Fashion, Yeezy 700, ZX, Amiri, Le Coq Sportif, Nike Kyrie, Zoom, Samba y Samba Jane) ya usa `_color-` y conserva precios y tallas. Subir cambios solo cuando el propietario lo pida explícitamente.

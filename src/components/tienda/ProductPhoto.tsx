@@ -10,7 +10,7 @@ export default function ProductPhoto({ filename, name }: Props) {
   const [expanded, setExpanded] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const src = `/imagenes/${encodeURIComponent(filename)}`;
-  const alt = `Tenis del ${name.toLowerCase()}`;
+  const alt = name;
 
   return (
     <div className="relative grid aspect-square place-items-center overflow-hidden bg-neutral-100 text-neutral-900">

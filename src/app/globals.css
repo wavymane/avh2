@@ -3,31 +3,82 @@
 /* Una sola paleta para las fichas, los filtros, el visor y sus estados. */
 :root {
   color-scheme: light dark;
-  --color-white: light-dark(#fff, #212121);
-  --color-neutral-50: light-dark(#fafafa, #141414);
-  --color-neutral-100: light-dark(#f5f5f5, #292929);
-  --color-neutral-200: light-dark(#e5e5e5, #383838);
-  --color-neutral-300: light-dark(#d4d4d4, #565656);
-  --color-neutral-400: light-dark(#a3a3a3, #808080);
-  --color-neutral-500: light-dark(#737373, #aaa);
-  --color-neutral-600: light-dark(#525252, #bebebe);
-  --color-neutral-700: light-dark(#404040, #dbdbdb);
-  --color-neutral-900: light-dark(#171717, #f5f5f5);
+  --ink: #10243f;
+  --ivory: #fff8ee;
+  --brass: #ad7b32;
+  --accent: #254c40;
+  --color-white: light-dark(#fffcf7, #192c43);
+  --color-neutral-50: light-dark(#f6efe5, #0d1b2d);
+  --color-neutral-100: light-dark(#f3e9db, #233950);
+  --color-neutral-200: light-dark(#e1cfb4, #3c4c60);
+  --color-neutral-300: light-dark(#ceba9e, #667386);
+  --color-neutral-400: light-dark(#98815f, #9eabb8);
+  --color-neutral-500: light-dark(#626c78, #afbfce);
+  --color-neutral-600: light-dark(#46576a, #ccd6e2);
+  --color-neutral-700: light-dark(#30445d, #e3e9ee);
+  --color-neutral-900: light-dark(var(--ink), var(--ivory));
 }
 
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
-
-/* La portada usa tonos más profundos para que el texto blanco conserve contraste. */
-section.bg-linear-to-br {
-  background-image: linear-gradient(to bottom right, #171717, #262626, #171717);
-  color: white;
+:root[data-switching-theme] :is(button, select, input, a, button[role="switch"] > span) {
+  transition-property: opacity, transform;
 }
-section.bg-linear-to-br > div:first-child {
-  --color-white: #fff;
-  --color-neutral-200: #e5e5e5;
-  --color-neutral-300: #d4d4d4;
-  --color-neutral-900: #171717;
+
+.menu-brand {
+  container-type: inline-size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4%;
+  padding-block: 1.25rem;
+  white-space: nowrap;
+  line-height: 1;
+  border-block: 1px solid var(--color-neutral-200);
+}
+.menu-brand p:first-child { font-size: 14cqi; letter-spacing: -.045em; }
+.menu-brand p:first-child span { font-size: .8em; margin-inline: .04em; }
+.menu-brand svg, .menu-brand span { color: light-dark(#946325, #e1bd80); }
+.menu-brand svg { width: 5cqi; flex: none; }
+.menu-brand p:last-child { font-size: 10.5cqi; color: light-dark(var(--accent), #e6c796); }
+.collection[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--ivory);
+  border-color: #c49b5c;
+  box-shadow: inset 0 0 0 1px #c49b5c;
+}
+.collection[aria-pressed="true"] > span {
+  color: #f1d5a0;
+}
+.store-menu {
+  --exit-x: -100%;
+  margin: 0;
+  width: min(22rem, 92vw);
+  height: 100dvh;
+  max-height: none;
+  border: none;
+  padding: 0;
+  box-shadow: 8px 0 40px #10243f20;
+}
+.store-menu[data-side="right"] {
+  --exit-x: 100%;
+  margin-left: auto;
+  width: min(25rem, 94vw);
+  box-shadow: -8px 0 40px #10243f20;
+}
+.store-menu::backdrop { background: rgb(7 19 34 / 48%); }
+html:has(.store-menu[open]) { overflow: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root), ::view-transition-new(root) {
+    animation-duration: 140ms;
+    animation-timing-function: ease-out;
+  }
+  .store-menu[open] { animation: slide-in 180ms ease-out; }
+  .store-menu[open]::backdrop { animation: backdrop-in 180ms ease-out; }
+  .store-menu[data-closing]::backdrop { animation: backdrop-out 180ms ease-in forwards; }
+  @keyframes slide-in { from { transform: translateX(var(--exit-x)); } }
+  @keyframes backdrop-in { from { opacity: 0; } }
+  @keyframes backdrop-out { to { opacity: 0; } }
 }
 
 body {

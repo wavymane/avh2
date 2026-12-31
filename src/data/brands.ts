@@ -1,4 +1,13 @@
 const aliases: Record<string, string[]> = {
+  "Miu Miu": ["MIU MIU", "MIUMIU"],
+  Prada: ["PRADA"],
+  Fairwhale: ["FAIRWHALE"],
+  Invicta: ["INVICTA"],
+  Loto: ["LOTO"],
+  "Q&Q": ["Q&Q"],
+  Quartz: ["QUARTZ"],
+  Swatch: ["SWATCH"],
+  TechnoMarine: ["TECHNOMARINE"],
   Adidas: ["AD", "ADIDAS", "ADISTAR", "SAMBA", "SUPER STAR", "SUPERSTAR"],
   "New Balance": ["NB", "NEW B", "NEW BALANCE"],
   Nike: ["NIKE", "AF1", "FREE METCON", "A BATHING APE", "GUAYO NIKE", "R1 DUNK LOW", "OFF-WHITE", "OFF WHITE"],

@@ -1,11 +1,13 @@
 export type Variant = { size: number; color: string | null; stock: number };
 export type Category = "Mujer" | "Hombre" | "Unisex" | "Niños";
+export type Collection = "Zapatos" | "Relojes" | "Gafas de sol" | "Manillas" | "Combos";
 export type Product = {
   isNew: boolean;
   id: string;
   name: string;
   brand: string;
-  footwearType: "Guayos" | "Tenis" | "Botas";
+  collection: Collection;
+  footwearType: "Guayos" | "Tenis" | "Botas" | null;
   image: string;
   colors: { name: string; image: string }[];
   category: Category | null;

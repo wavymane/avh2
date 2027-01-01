@@ -15,6 +15,21 @@ function accessoryCategory(text: string): Category | null {
   }
 }
 
+function salePrice(base: string, collection: Collection, model: string, category: Category | null) {
+  if (!/^\d+$/.test(base)) return null;
+  const price = Number(base);
+  switch (collection) {
+    case "Zapatos":
+    case "Combos": return Math.round(price * 1.8);
+    case "Manillas": return Math.round(price * 1.3);
+    case "Gafas de sol": return Math.round(price * 1.5);
+    case "Relojes":
+      // Los digitales de niño comparten categoría con los infantiles, pero no el margen.
+      if (/^infantil\b/i.test(model)) return Math.round(price * 1.5);
+      return category === "Mujer" ? Math.round(price * 1.4) : price;
+  }
+}
+
 function displayName(name: string): string {
   return name
     .replace(/^(?:LUIS VUITTON|LV)(?=\s|$)/i, "LOUIS VUITTON")
@@ -75,6 +90,7 @@ export async function getProducts(): Promise<Product[]> {
     const { name, priceText, sizeText, color, key } = photoDetails(filename);
     const shoes = collection === "Zapatos";
     const model = shoes ? name : name.replace(/^(?:combos?|reloj(?:es)?|gafas?(?: de sol)?|manillas?|pulseras?)\s+/i, "");
+    const category = shoes ? null : accessoryCategory(sizeText);
     const entry: Product = products.get(key) ?? {
       id: key.replace(/\s/g, "-"),
       isNew: additions.has(key),
@@ -84,8 +100,8 @@ export async function getProducts(): Promise<Product[]> {
       footwearType: shoes ? footwearTypeFor(name, filename) : null,
       image,
       colors: [],
-      category: shoes ? null : accessoryCategory(sizeText),
-      price: /^\d+$/.test(priceText) ? Math.round(Number(priceText) * (shoes ? 1.8 : 1)) : null,
+      category,
+      price: salePrice(priceText, collection, model, category),
       variants: [],
     };
     if (color && !entry.colors.some(option => option.name === color)) {

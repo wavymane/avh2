@@ -3,6 +3,7 @@
 Memoria del proyecto entre sesiones. Máximo ~v50 líneas: resume o elimina 10 que ya no aporte.
 
 ## Estado actual
+— Dominio oficial y enlaces de pedidos: https://avh2.vercel.app. Proyecto Vercel `avh2`, producción desde `develop`.
 — Intro de 1 s en el layout compartido (`Brand.tsx` y `globals.css`): se reproduce al abrir o recargar, no al filtrar. Portada `public/portada.webp` compuesta con fotos del catálogo y accesos a las cinco colecciones en `ProductGrid.tsx`.
 — WhatsApp: `product-links.ts` arma el pedido y la URL por producto y color. `/producto/[slug]/` exporta Open Graph y JSON-LD. `product-pages.ts` genera miniaturas JPEG de 600 × 600 con sharp al compilar; no versionarlas. Validar en WhatsApp después de publicar.
 — Revisor: «Cargar renombradas» lee `~/Descargas/catalogo/renombradas/` en lote, con caché CLIP/Qwen3-VL en `~/.local/share/revisor-tenis/` y un Ollama privado por lote. Reutiliza el ejecutable y ONNX Runtime de Nexo. Las sugerencias para REF son editables; nunca deducir precio o tallas por IA.
@@ -12,7 +13,7 @@ Memoria del proyecto entre sesiones. Máximo ~v50 líneas: resume o elimina 10 q
 — Para nuevas fotos del mismo modelo y color, la última sustituye las anteriores: conservar su precio y sus tallas exactas, sin unir rangos. En el lote del 18 de diciembre, Shox R4 1113 H blanco/azul quedó en 40–44 y Superstar 685 D en 36 y 37.
 — Lote del 17 de diciembre: nueve fotos renombradas con color. Vans Hylane tiene solo tallas 39 y 42; se conservaron las dos fotos de New Balance 9060 695 H (36–44 y 40–44).
 — Inicio: menú izquierdo (A&V H² y «a tu estilo» en horizontal, Cormorant Garamond y Allura, colecciones y tema), búsqueda y filtros en tiempo real a la derecha. Paneles de 180 ms y cambio de tema de 140 ms. Paleta marfil, azul marino, dorado y verde.
-— Accesorios al 31 de diciembre: RELOJ (64 + 49 de niños), GAFAS DE SOL (19, incluidas Prada G018 y G019 a $24.000), MANILLA (28), COMBO (5). Formato `TIPO MODELO REF ID_PRECIO_Dama|Caballero|Unisex|Niños|UNICA_color-Tono.jpeg`. Accesorios al precio del archivo; solo zapatos ×1,8. `Product.price` es el precio final en COP.
+— A&V H²: carpeta `~/Proyectos/avh2`, GitHub `wavymane/avh2`. Formato `TIPO MODELO REF ID_PRECIO_Dama|Caballero|Unisex|Niños|UNICA_color-Tono.jpeg`. `salePrice` en `products.ts` calcula `Product.price` en COP: zapatos y combos ×1,8; manillas ×1,3; gafas e infantiles ×1,5; relojes de dama ×1,4. Los otros relojes, incluidos los 33 digitales de niño, conservan el valor del archivo.
 — Lote de siete fotos del 16 de diciembre: las referencias 144 D y 425 D quedaron como Alexander McQueen Oversized; Puma 475 H conserva `REF` porque no se confirmó el modelo exacto.
 — Se conservaron las ocho fotos de Adidas Fashion Dama con la identificación LK del proveedor y sus colores en una ficha propia. Nike REF 358 H y REF 362 H conservan su referencia y tallas 40–44.
 — En «Todo el catálogo» y «Zapatos» se muestran «Para quién», tipo de calzado, talla exacta o rango y guía de tallas. Ocultarlos solo en las colecciones de accesorios.
@@ -50,5 +51,5 @@ Memoria del proyecto entre sesiones. Máximo ~v50 líneas: resume o elimina 10 q
 
 ## Próximos pasos
 — Usar `MODELO_PRECIO_TALLAS.jpg`, con precio entero en COP. El guion indica rango inclusivo y la coma separa tallas o rangos. Los campos posteriores no cambian el precio ni el stock.
-— Si falta el precio se muestra «Precio por confirmar»; sin tallas con stock, «Sin tallas disponibles». El README documenta la diferencia entre el precio base del archivo y el precio de venta mostrado (×1,8).
+— Si falta el precio se muestra «Precio por confirmar»; sin tallas con stock, «Sin tallas disponibles».
 — «Pedir ahora» abre WhatsApp con modelo, color y talla EU, sin enlace a la foto. El número se configura en `SizeSelector.tsx`.

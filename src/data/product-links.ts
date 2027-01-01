@@ -8,7 +8,7 @@ export function photoUrl(image: string) {
   return `/${image.split("/").map(encodeURIComponent).join("/")}`;
 }
 
-export const storefront = "https://catalogo-de-tenis-tau.vercel.app";
+export const storefront = "https://avh2.vercel.app";
 const pesos = new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 });
 
 export function displayPrice(price: number | null) {

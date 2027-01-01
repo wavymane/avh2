@@ -1,4 +1,4 @@
-# Sistema de diseño: Catálogo de tenis
+# Sistema de diseño: A&V H²
 
 Guía visual para la fase de frontend. Define el diseño, las secciones, la tipografía, los colores y las interacciones. Úsala junto con `AGENTS.md`: si hay conflicto, `AGENTS.md` manda.
 
@@ -6,8 +6,8 @@ Todo el texto visible va en español. Los nombres de clases, rutas y código van
 
 ## 1. Marca y contenido
 
-- **Nombre de la tienda:** "Catálogo de tenis". No hay marca externa, ni logos de terceros, ni eslóganes de otras marcas.
-- **Logo:** solo texto. "Catálogo de tenis" en `font-geist`, peso semibold, sin imagen. Más adelante se podrá reemplazar por un logo propio en `public/`.
+- **Nombre de la tienda:** "A&V H²". Eslogan: "a tu estilo".
+- **Logo:** usar `Wordmark` y `Signature` de `Brand.tsx` (Cormorant Garamond y Allura).
 - **Imágenes de producto:** están en `public/imagenes/` y se sirven como `/imagenes/<archivo>`. En los datos, `imagen` contiene **solo el nombre del archivo** (por ejemplo `"tenis-01.jpg"`); la ruta se arma en un único helper. No usar URLs externas.
 - **Imagen que falla o no existe:** se muestra un marcador de posición gris con un ícono de Lucide (`footprints`), nunca un recuadro roto.
 - **Textos de ejemplo:** descripciones, reseñas, precios y mensajes son marcadores temporales y se marcarán como tales en los datos de ejemplo.
@@ -73,12 +73,12 @@ La referencia es una página larga. Al implementarla: anuncio, header y footer v
 - **Búsqueda:** input con `padding-left` de 10 px y `padding-right` de 36 px, para alojar el botón de categoría **dentro del marco del input, a la derecha** (Todos, Hombre, Mujer, Niños). Este botón siempre queda dentro del input en escritorio.
 - Enlaces: "Explorar", "Ofertas", "Ayuda", con `hover:scale-105`.
 - Iconos: usuario y carrito, con insignia de cantidad en posición absoluta (`-top-[2px] -right-[2px]`).
-- Migas de pan debajo del header: "Inicio > Catálogo de tenis".
+- Migas de pan debajo del header: "Inicio > A&V H²".
 
 ### 6.3 Hero
 
 - Degradado `bg-gradient-to-br from-neutral-900 via-neutral-800 to-neutral-900`.
-- Columna izquierda: `<h1>` "Catálogo de tenis" (`font-geist`), frase corta ("Encuentra tu par ideal"), texto descriptivo, botón blanco "Ver novedades" y botón con `border-white/30` "Guía de tallas".
+- Columna izquierda: `<h1>` "A&V H²", eslogan "a tu estilo" y botón "Explorar catálogo".
 - Columna derecha: contenedor `rounded-3xl` con una imagen destacada de `public/imagenes/`.
 - En móvil, las columnas se apilan.
 

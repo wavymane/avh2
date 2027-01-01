@@ -35,7 +35,7 @@ La compilación genera **`out/`**. Publica su contenido en un alojamiento estát
 
 El filtro **Marca** se combina con la categoría, la talla y el orden de precios. Se reconoce el prefijo del modelo: por ejemplo, `AD`, `SAMBA` y `SUPER STAR Br` aparecen bajo Adidas; `NB` y `NEW B` bajo New Balance. Para añadir un alias edita [`brands.ts`](src/data/brands.ts). Las referencias sin identificar aparecen en «Marca por confirmar».
 
-La colección depende de la carpeta en `public/`: `zapatos/`, `gafas/`, `relojes/` (incluye infantiles), `manillas/` o `combos/`. Para zapatos usa `MODELO_PRECIO_TALLAS[_color-Nombre].jpg`. Para accesorios usa, por ejemplo, `GAFAS DE SOL PRADA REF G018_24000_Caballero_color-Negro con dorado.jpeg`. Se admiten JPG/JPEG, PNG, WebP y AVIF. Reserva `_` para separar campos; dentro del nombre del modelo usa espacios.
+La colección depende de la carpeta en `public/`: `zapatos/`, `gafas/`, `relojes/` (incluye infantiles), `manillas/`, `combos/` o `gorras/` (precio final del archivo). Para zapatos usa `MODELO_PRECIO_TALLAS[_color-Nombre].jpg`. Para accesorios usa, por ejemplo, `GAFAS DE SOL PRADA REF G018_24000_Caballero_color-Negro con dorado.jpeg`. Se admiten JPG/JPEG, PNG, WebP y AVIF. Reserva `_` para separar campos; dentro del nombre del modelo usa espacios.
 
 | Nombre de archivo | Qué representa |
 | --- | --- |

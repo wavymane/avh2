@@ -3,10 +3,12 @@
 Memoria del proyecto entre sesiones. Máximo ~v50 líneas: resume o elimina 10 que ya no aporte.
 
 ## Estado actual
+— Revisor: «Cargar carpeta…» abre todas las imágenes de la carpeta elegida. Las numeradas `01 Iguales 1 - …` o `13 Comparar 1 - …` se ven por pares en modo lectura, sin análisis de calzado.
 — Swatch R051–R054 son combos de caballero ($85.000 × 1,8). Relojes sin género indicado se muestran como Unisex. Los infantiles y digitales marcados `Niños` mantienen su categoría.
 — Revisor: `vision.py` valida las respuestas y la caché. Si la IA devuelve datos incompletos o falla la conexión, hace hasta tres intentos por foto (512/768/1024 tokens) sin repetir los análisis correctos.
 — Dominio oficial y enlaces de pedidos: https://avh2.vercel.app. Proyecto Vercel `avh2`, producción desde `develop`.
-— Intro de 1 s en el layout compartido (`Brand.tsx` y `globals.css`): se reproduce al abrir o recargar, no al filtrar. Portada `public/portada.webp` compuesta con fotos del catálogo y accesos a las cinco colecciones en `ProductGrid.tsx`.
+— Intro de 1 s al abrir o recargar. Portada `public/portada.webp` y seis colecciones en `ProductGrid.tsx`.
+— 1 de enero: 207 relojes y 69 gorras nuevos. `Descargas/Comparar AVH2/` reúne 104 fotos en 50 grupos y `comparar.html`. Cartier R074–R080 con `_caja-cartier` incluyen caja abierta y cerrada; `_digital-alarma` muestra las funciones del reloj. El filtro «Relojes digitales» incluye mixtos y referencias verificadas; usar DIGITAL en nombres nuevos con pantalla digital.
 — WhatsApp: `product-links.ts` arma el pedido y la URL por producto y color. `/producto/[slug]/` exporta Open Graph y JSON-LD. `product-pages.ts` genera miniaturas JPEG de 600 × 600 con sharp al compilar; no versionarlas. Validar en WhatsApp después de publicar.
 — Revisor: «Cargar renombradas» lee `~/Descargas/catalogo/renombradas/` en lote, con caché CLIP/Qwen3-VL en `~/.local/share/revisor-tenis/` y un Ollama privado por lote. Reutiliza el ejecutable y ONNX Runtime de Nexo. Las sugerencias para REF son editables; nunca deducir precio o tallas por IA.
 — Revisor Linux: `python3 herramientas/revisor/revisar.py`. «Revisar y publicar» incluye todo el proyecto, incluso sin lote. «Buscar duplicados» compara varias vistas y muestra la fecha de alta de cada foto en Git, siguiendo renombrados. Las bajas se marcan manualmente.
@@ -26,7 +28,7 @@ Memoria del proyecto entre sesiones. Máximo ~v50 líneas: resume o elimina 10 q
 — R1 DUNK LOW 1334 D cubre las tallas 36–44. El propietario confirmó que `R1 DUNK LOW` es Nike y que `AMIRI` se clasifica como marca propia.
 — Inventario actualizado: NIKE RETRO1 tiene dos fichas (36–39 y 41–44); JORDAN RETRO1 conserva su propia ficha (40–44).
 — `develop` es la rama fija para todos los cambios y la que se debe seleccionar en Vercel.
-— La carpeta en `public/` define la colección: `zapatos`, `gafas`, `relojes` (también infantiles), `manillas` o `combos`. El revisor de calzado trabaja en `public/zapatos/`. `public/imagenes/` solo se consulta en el historial Git para identificar novedades. `pnpm build` regenera `out/`.
+— La carpeta en `public/` define la colección: `zapatos`, `gafas`, `relojes` (también infantiles), `manillas`, `combos` o `gorras` (precio del archivo). El revisor de calzado trabaja en `public/zapatos/`. `public/imagenes/` solo se consulta en el historial Git para identificar novedades. `pnpm build` regenera `out/`.
 
 ## Decisiones (y por qué)
 — Por indicación del propietario, `OFF-WHITE` y `OFF WHITE` se clasifican como Nike en este catálogo.

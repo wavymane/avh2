@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageOps
 
-from catalog import EXTENSIONS, Photo, digest, fields, filename, ranked
+from catalog import EXTENSIONS, GROUP, Photo, accessory_name, digest, fields, filename, ranked
 
 DATA = Path.home() / '.local/share/revisor-tenis'
 MODEL = 'qwen3-vl:4b-instruct'
@@ -239,7 +239,7 @@ class AnalysisStopped(Exception):
     pass
 
 
-def ask(photos, server, stop):
+def ask(photos, server, stop, accessory=None):
     client, host = server
     fields_schema = {
         'marca': {'type': 'string'}, 'modelo': {'type': 'string'},
@@ -264,6 +264,14 @@ def ask(photos, server, stop):
             'pero faltan detalles. Si solo coincide marca, estilo o color usa distinto. No inventes referencias.'
         ),
     }
+    if accessory:
+        payload['prompt'] = (
+            f'Analiza el producto de la foto 0. Colección: {accessory}. Ignora el fondo, manos y caja. '
+            'marca: solo si es reconocible en el producto; si no, cadena vacía. '
+            'modelo: nombre exacto sin marca, vacío si no es identificable. seguro: true solo si confirmas el modelo. '
+            'color: colores del producto en español, principal primero, separados por " con ". '
+            'No inventes referencias, precios ni atributos.'
+        )
     prompt = payload['prompt']
     for attempt, limit in enumerate((512, 768, 1024)):
         if stop.is_set() or (attempt and stop.wait(.5 * attempt)):
@@ -299,6 +307,52 @@ def ask(photos, server, stop):
 
 class NeedsVision(Exception):
     pass
+
+
+def accessory_reviews(batch, catalog, collection, stop, previous):
+    catalog_paths = {c.path for c in catalog}
+    pending = {p.path for p in batch if p.path not in previous and p.path not in catalog_paths}
+    if not pending:
+        return
+    prefix = {'relojes': 'R', 'gafas': 'G', 'manillas': 'M', 'combos': 'C', 'gorras': 'GO'}[collection]
+    numbers = [int(m[1]) for p in catalog + batch
+               if (m := re.search(rf'\bREF {prefix}(\d+)_', p.path.name, re.I))]
+    start = max(numbers, default=0) + 1
+    others = list({p.path: p for p in catalog + batch}.values())
+    groups = {}
+    for p in batch:
+        match = GROUP.match(p.path.name)
+        if match:
+            groups[p.path] = (p.path.parent, match[1], match[2])
+    try:
+        vectors = index(others)
+    except Exception:
+        vectors = {}
+    for position, photo in enumerate(batch, start):
+        if stop.is_set():
+            return
+        if photo.path not in pending:
+            continue
+        matches, candidates = [], []
+        for other in others:
+            if other.path == photo.path:
+                continue
+            if photo.pixels == other.pixels:
+                matches.append(('Imagen idéntica', other))
+            elif photo.path in groups and groups[photo.path] == groups.get(other.path):
+                matches.append((f'Grupo {groups[photo.path][1]} · compara ambas fotos', other))
+            elif vectors:
+                score = similarity(vectors[photo.file_hash], vectors[other.file_hash])
+                if score >= .82:
+                    candidates.append((score, other))
+        matches.sort(key=lambda pair: pair[1].path in catalog_paths)
+        candidates.sort(key=lambda pair: -pair[0])
+        matches.extend(('Parecido visual · verifica modelo y color', p) for _, p in candidates[:4])
+        name = accessory_name(photo, collection, f'{prefix}{position:03}')
+        note = 'Verifica marca, precio base y género. Completa el color o pulsa «Sugerir con IA».'
+        if not vectors:
+            note += ' Comparación visual no disponible; se muestran grupos y copias exactas.'
+        yield photo, (matches, name, note, False)
 
 
 def analyze_batch(batch, catalog, folder, stop, previous=()):

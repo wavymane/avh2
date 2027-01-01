@@ -16,6 +16,51 @@ from PIL import Image, ImageOps
 EXTENSIONS = {'.jpg', '.jpeg', '.png', '.webp', '.avif'}
 FORMATS = {'JPEG': '.jpg', 'PNG': '.png', 'WEBP': '.webp', 'AVIF': '.avif'}
 ACTIONS = {'add': 'Añadir', 'replace': 'Reemplazar', 'delete': 'Eliminar existente', 'skip': 'Descartar nueva'}
+COLLECTIONS = {
+    'zapatos': 'Zapatos', 'relojes': 'Relojes', 'gafas': 'Gafas de sol',
+    'manillas': 'Manillas', 'combos': 'Combos', 'gorras': 'Gorras',
+}
+PREFIXES = {'relojes': 'RELOJ', 'gafas': 'GAFAS DE SOL', 'manillas': 'MANILLA',
+            'combos': 'COMBO', 'gorras': 'GORRA'}
+GENDERS = ('Dama', 'Caballero', 'Niños', 'Unisex', 'UNICA')
+GROUP = re.compile(r'^(\d+) (Iguales|Comparar) \d+ - ')
+
+
+def collection_of(path, fallback):
+    name = GROUP.sub('', path.name).lower()
+    for text in (name, path.parent.name.lower()):
+        for folder, prefix in PREFIXES.items():
+            if re.match(rf'^(?:{folder}|{prefix.lower().split()[0]})(?:[ _-]|$)', text):
+                return folder
+    return fallback
+
+
+def accessory_name(photo, folder, ref):
+    name = GROUP.sub('', photo.path.name)
+    if '_color-' in name:
+        return name
+    origin = name.split(' - ')[0] if GROUP.match(photo.path.name) else photo.path.parent.name
+    if re.fullmatch(r'.+_(?:Dama|Caballero|Niños|Unisex|UNICA)_\d+', Path(name).stem, re.I):
+        origin = Path(name).stem
+    parts = origin.lower().split('_')
+    price = parts[-1] if parts[-1].isdigit() else ''
+    gender = 'Unisex'
+    for word, value in [('dama', 'Dama'), ('caballero', 'Caballero'), ('hombre', 'Caballero'),
+                        ('infantil', 'Niños'), ('niños', 'Niños'), ('niño', 'Niños')]:
+        if word in parts:
+            gender = value
+            break
+    brand = ''
+    if price:
+        descriptors = [part for part in parts[:-1] if part not in (
+            'reloj', 'relojes', 'gorra', 'gorras', 'manilla', 'manillas', 'gafas', 'combo', 'combos',
+            'caballero', 'cabellero', 'hombre', 'dama', 'unisex', 'niños', 'niño', 'unica')]
+        brand = ' '.join(descriptors).upper()
+        if brand.startswith('DIGITAL '):
+            brand = 'DIGITAL'
+        brand = {'RICHARDMILLE': 'RICHARD MILLE', 'FORMULA1': 'TAG HEUER FÓRMULA 1'}.get(brand, brand)
+    model = ' '.join(filter(None, (PREFIXES[folder], brand, 'REF', ref)))
+    return f'{model}_{price}_{gender}_color-{photo.path.suffix}'
 
 
 def digest(path):
@@ -70,12 +115,19 @@ def fields(path):
     return (parts + ['', '', ''])[:3] + [next((p[6:] for p in parts[3:] if p.startswith('color-')), '')]
 
 
-def filename(values, extension):
+def filename(values, extension, collection='zapatos'):
     model, price, sizes, color = (v.strip() for v in values)
     if not model or not color or any(c in '/\\_\0' or ord(c) < 32 for c in model + color):
         raise ValueError('Indica modelo y color sin barras, saltos de línea ni guiones bajos.')
     if not re.fullmatch(r'[1-9][0-9]*', price):
         raise ValueError('El precio debe ser un entero positivo en COP, sin puntos.')
+    if collection != 'zapatos':
+        prefix = PREFIXES[collection]
+        if not model.upper().startswith(prefix + ' '):
+            raise ValueError(f'El nombre debe comenzar con «{prefix} ».')
+        if sizes not in GENDERS:
+            raise ValueError('Indica Dama, Caballero, Niños, Unisex o UNICA en lugar de las tallas.')
+        return f'{model}_{price}_{sizes}_color-{color}{extension}'
     sizes = sizes.replace(' ', '')
     for part in sizes.split(','):
         match = re.fullmatch(r'(\d{2})(?:-(\d{2}))?', part, re.ASCII)
@@ -93,6 +145,7 @@ class Decision:
     source: Photo
     target: Photo | None = None
     name: str = ''
+    collection: str = 'zapatos'
 
     def description(self):
         new = self.source.path.name
@@ -114,7 +167,7 @@ def commit_message(changes):
 class Repository:
     def __init__(self, root):
         self.root = root.resolve()
-        self.folder = self.root / 'public/zapatos'
+        self.folders = {key: self.root / 'public' / key for key in COLLECTIONS}
         self.state = Path(self.git('rev-parse', '--absolute-git-dir')) / 'photo-review-pending.json'
 
     def git(self, *args, index=None):
@@ -135,19 +188,20 @@ class Repository:
                 raise ValueError('Termina la operación de Git en curso antes de publicar.')
 
     def plan(self, decisions):
-        if self.folder.is_symlink() or self.folder.resolve() != self.folder:
-            raise ValueError('La carpeta del catálogo no puede ser un enlace simbólico.')
         touched, writes = {}, {}
         for d in decisions:
+            folder = self.folders.get(d.collection)
+            if not folder or folder.resolve() != folder or not folder.is_dir():
+                raise ValueError('La carpeta de la colección no existe o es un enlace simbólico.')
             paths = set()
             if d.action in ('replace', 'delete'):
                 target = d.target.path
-                if target.parent != self.folder or target.is_symlink() or not target.is_file() or digest(target) != d.target.file_hash:
+                if target.parent != folder or target.is_symlink() or not target.is_file() or digest(target) != d.target.file_hash:
                     raise ValueError(f'La foto seleccionada cambió: {target.name}. Vuelve a revisar el lote.')
                 paths.add(target)
             if d.action in ('replace', 'add'):
-                dest = self.folder / d.name
-                if dest.parent != self.folder or dest.is_symlink() or (dest.exists() and (not d.target or dest != d.target.path)):
+                dest = folder / d.name
+                if dest.parent != folder or dest.is_symlink() or (dest.exists() and (not d.target or dest != d.target.path)):
                     raise ValueError(f'El nombre ya existe o no es válido: {d.name}. Selecciona Reemplazar o cambia el nombre.')
                 if digest(d.source.path) != d.source.file_hash:
                     raise ValueError(f'Cambió la foto nueva: {d.source.path.name}. Vuelve a abrirla.')
@@ -219,10 +273,11 @@ class Repository:
                 shutil.copy2(index, saved_index)
             originals = {p for p in touched if p.exists()}
             for p in originals:
-                shutil.copy2(p, backup / p.name)
+                (backup / p.parent.name).mkdir(exist_ok=True)
+                shutil.copy2(p, backup / p.parent.name / p.name)
             try:
                 for dest, src in writes.items():
-                    with tempfile.NamedTemporaryFile(dir=self.folder, delete=False) as tmp:
+                    with tempfile.NamedTemporaryFile(dir=dest.parent, delete=False) as tmp:
                         temp = Path(tmp.name)
                     try:
                         shutil.copyfile(src, temp)
@@ -246,7 +301,7 @@ class Repository:
                         index.unlink(missing_ok=True)
                     for p in touched:
                         if p in originals:
-                            shutil.copy2(backup / p.name, p)
+                            shutil.copy2(backup / p.parent.name / p.name, p)
                         else:
                             p.unlink(missing_ok=True)
                 raise

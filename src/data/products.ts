@@ -22,10 +22,11 @@ function salePrice(base: string, collection: Collection, model: string, category
     case "Zapatos":
     case "Combos": return Math.round(price * 1.8);
     case "Manillas": return Math.round(price * 1.3);
+    case "Gorras": return price;
     case "Gafas de sol": return Math.round(price * 1.5);
     case "Relojes":
       // Los digitales de niño comparten categoría con los infantiles, pero no el margen.
-      if (/^infantil\b/i.test(model)) return Math.round(price * 1.5);
+      if (/\binfantil\b/i.test(model)) return Math.round(price * 1.5);
       return price + (category === "Niños" ? 5_000 : 40_000);
   }
 }
@@ -89,13 +90,17 @@ export async function getProducts(): Promise<Product[]> {
   for (const { image, filename, collection } of photos) {
     const { name, priceText, sizeText, color, key } = photoDetails(filename);
     const shoes = collection === "Zapatos";
-    const model = shoes ? name : name.replace(/^(?:combos?|reloj(?:es)?|gafas?(?: de sol)?|manillas?|pulseras?)\s+/i, "");
+    const model = shoes ? name : name.replace(/^(?:combos?|reloj(?:es)?|gafas?(?: de sol)?|manillas?|pulseras?|gorras?)\s+/i, "");
     const category = shoes ? null : accessoryCategory(sizeText) ?? (collection === "Relojes" ? "Unisex" : null);
     const entry: Product = products.get(key) ?? {
       id: key.replace(/\s/g, "-"),
       isNew: additions.has(key),
       name: shoes ? displayName(model) : model,
-      brand: brandFor(model),
+      brand: brandFor(model, collection),
+      ...(collection === "Relojes" && filename.includes("_caja-cartier.") && { includesBox: true }),
+      ...(collection === "Relojes" && filename.includes("_digital-alarma.") && {
+        description: "Alarma, cronómetro y luz nocturna. Resistente al agua. No se conecta al celular.",
+      }),
       collection,
       footwearType: shoes ? footwearTypeFor(name, filename) : null,
       image,

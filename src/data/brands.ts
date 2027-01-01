@@ -1,3 +1,12 @@
+import type { Collection } from "@/types/product";
+
+const accessories = [
+  "Bvlgari", "Cartier", "Casio", "Chanel", "Diray", "TAG Heuer", "Guess", "Hublot", "iTaiTek",
+  "Richard Mille", "Rolex", "Tommy Hilfiger", "Tous", "Lacoste", "Emporio Armani", "Fendi",
+  "Versace", "Gucci", "Dior", "Diesel", "Alo", "Off-White", "Superdry", "Porsche", "Oakley",
+  "Oakland Athletics", "Chicago White Sox", "New York Yankees",
+];
+
 const aliases: Record<string, string[]> = {
   "Miu Miu": ["MIU MIU", "MIUMIU"],
   Prada: ["PRADA"],
@@ -30,8 +39,12 @@ const aliases: Record<string, string[]> = {
   "Le Coq Sportif": ["LECOQ SPORT", "LE COQ SPORTIF"],
 };
 
-export function brandFor(model: string): string {
+export function brandFor(model: string, collection: Collection = "Zapatos"): string {
   const name = model.trim().toUpperCase().replace(/\s+/g, " ");
+  if (collection !== "Zapatos") {
+    const brand = accessories.find(label => name.startsWith(`${label.toUpperCase()} `));
+    if (brand) return brand;
+  }
   for (const [brand, prefixes] of Object.entries(aliases)) {
     if (prefixes.some(prefix => name === prefix || name.startsWith(`${prefix} `))) return brand;
   }

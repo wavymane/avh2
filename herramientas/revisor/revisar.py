@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import re
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -9,11 +10,12 @@ import gi
 
 gi.require_version('Gtk', '4.0')
 from gi.repository import Gio, GLib, Gtk
-from catalog import ACTIONS, EXTENSIONS, Decision, Photo, Repository, commit_message, filename
-from vision import INBOX, analyze_batch, catalog_photos, duplicate_pairs
+from catalog import (ACTIONS, COLLECTIONS, EXTENSIONS, PREFIXES, Decision, Photo, Repository,
+                     collection_of, commit_message, digest, filename)
+from vision import INBOX, accessory_reviews, analyze_batch, ask, catalog_photos, duplicate_pairs, local_server
 
 
-def output_name(photo, text):
+def output_name(photo, text, collection='zapatos'):
     name = text.strip()
     if any(char in '/\\' or ord(char) < 32 for char in name) or len(name.encode()) > 255:
         raise ValueError('El nombre no puede contener rutas, caracteres de control ni superar 255 bytes.')
@@ -23,8 +25,8 @@ def output_name(photo, text):
         raise ValueError(f'Conserva la extensión de la imagen ({photo.extension}).')
     parts = path.stem.split('_')
     if len(parts) < 4 or not parts[3].startswith('color-'):
-        raise ValueError('Usa MODELO_PRECIO_TALLAS_color-Color, seguido de la extensión.')
-    base = filename([*parts[:3], parts[3][6:]], '')
+        raise ValueError('Usa MODELO_PRECIO_TALLAS o GÉNERO_color-Color, seguido de la extensión.')
+    base = filename([*parts[:3], parts[3][6:]], '', collection)
     return '_'.join([base, *parts[4:]]) + path.suffix
 
 
@@ -68,7 +70,8 @@ class Reviewer:
         scroll = Gtk.ScrolledWindow()
         scroll.set_child(self.body)
         self.win.set_child(scroll)
-        self.batch, self.catalog, self.decisions = [], [], {}
+        self.batch, self.catalog, self.decisions = [], {}, {}
+        self.collections = {}
         self.drafts = {}
         self.reviews = {}
         self.removals = {}
@@ -89,9 +92,15 @@ class Reviewer:
         self.retry = button(bar, 'Reintentar push pendiente', lambda: self.work(self.repo.push_pending, self.done))
         tools = row()
         self.body.append(tools)
+        self.folder_button = button(tools, 'Cargar carpeta…', self.select_folder)
+        label(tools, 'Colección:')
+        self.collection = Gtk.DropDown.new_from_strings(list(COLLECTIONS.values()))
+        self.collection.set_tooltip_text('Para abrir el catálogo, buscar duplicados o cargar fotos sin colección identificable.')
+        tools.append(self.collection)
+        self.open_catalog = button(tools, 'Abrir colección', lambda: self.load_folder(self.repo.folders[self.selected_collection()]))
         self.duplicates = button(tools, 'Buscar duplicados del catálogo', self.scan)
         self.removal_count = label(tools, '')
-        self.status = label(self.body, f'Carga todas las fotos de {INBOX} o selecciona archivos individuales.')
+        self.status = label(self.body, 'Carga una carpeta completa o selecciona varias fotos.')
         self.meter = Gtk.ProgressBar(show_text=True)
         self.body.append(self.meter)
         self.editor = column()
@@ -118,16 +127,108 @@ class Reviewer:
         self.next_match = button(nav, 'Otra coincidencia →', lambda: self.match(1))
         self.retry_ai = button(nav, 'Reintentar análisis', self.retry_analysis)
         self.note = label(self.editor, '')
-        label(self.editor, 'Editar nombre de archivo · MODELO_PRECIO_TALLAS_color-Color.jpg')
+        self.suggest_ai = button(nav, 'Sugerir con IA', self.suggest_accessory)
+        self.swap = button(nav, 'Revisar la derecha', self.review_other)
+        self.format = label(self.editor, '')
         self.name_entry = Gtk.Entry(hexpand=True)
         self.editor.append(self.name_entry)
         self.name_handler = self.name_entry.connect('changed', self.edit_name)
         actions = row()
         self.editor.append(actions)
         self.buttons = {key: button(actions, text, lambda k=key: self.decide(k)) for key, text in ACTIONS.items()}
+        self.trash = button(actions, 'Enviar a la papelera…', self.trash_photo)
+        self.skip_rest = button(actions, 'Omitir pendientes…', self.skip_pending)
         self.progress = label(self.editor, '')
         self.controls()
         self.win.present()
+
+    def selected_collection(self):
+        return list(COLLECTIONS)[self.collection.get_selected()]
+
+    def in_catalog(self, photo):
+        return photo.path.parent in self.repo.folders.values()
+
+    def confirm(self, message, action, callback):
+        dialog = Gtk.AlertDialog(message=message, buttons=['Cancelar', action])
+        dialog.set_cancel_button(0)
+        dialog.set_default_button(0)
+
+        def chosen(obj, result):
+            if obj.choose_finish(result) == 1:
+                callback()
+
+        dialog.choose(self.win, None, chosen)
+
+    def skip_pending(self):
+        pending = [p for p in self.batch if p.path not in self.decisions]
+
+        def skip():
+            for photo in pending:
+                self.decisions[photo.path] = Decision('skip', photo, collection=self.collections[photo.path])
+            self.show_photo()
+
+        self.confirm(f'¿Omitir las {len(pending)} fotos sin decisión? Se conservarán sus archivos.', 'Omitir', skip)
+
+    def trash_photo(self):
+        photo = self.batch[self.i]
+        path = photo.path
+        if self.analyzing or path.is_relative_to(self.repo.root):
+            return
+
+        def trash():
+            try:
+                if path.resolve() != path or digest(path) != photo.file_hash:
+                    raise ValueError('La foto cambió desde que se cargó. Vuelve a cargarla.')
+                Gio.File.new_for_path(str(path)).trash(None)
+            except (GLib.Error, OSError, ValueError) as error:
+                self.status.set_text(f'No se pudo enviar a la papelera: {error}')
+                return
+            self.batch.remove(photo)
+            for mapping in (self.reviews, self.decisions, self.drafts, self.collections):
+                mapping.pop(path, None)
+            for key, (matches, *rest) in self.reviews.items():
+                self.reviews[key] = ([(label, p) for label, p in matches if p.path != path], *rest)
+            self.i = min(self.i, max(0, len(self.batch) - 1))
+            if self.batch:
+                self.show_photo()
+            else:
+                self.controls()
+            self.status.set_text(f'Foto enviada a la papelera: {path.name}')
+
+        self.confirm(f'¿Enviar la foto local a la papelera ahora?\n{path}\nSe cancelará su decisión en el lote.',
+                     'Enviar a la papelera', trash)
+
+    def review_other(self):
+        other = self.matches[self.j][1]
+        self.i = next(i for i, p in enumerate(self.batch) if p.path == other.path)
+        self.show_photo()
+
+    def suggest_accessory(self):
+        photo = self.batch[self.i]
+        collection = self.collections[photo.path]
+        path = Path(self.name_entry.get_text())
+        parts = path.stem.split('_')
+        if len(parts) < 4 or not parts[3].startswith('color-'):
+            self.status.set_text('Revisa el formato del nombre antes de pedir la sugerencia.')
+            return
+
+        def analyze():
+            with local_server() as server:
+                return ask([photo], server, self.stop, COLLECTIONS[collection])
+
+        def apply(info):
+            model, _, ref = parts[0].partition(' REF ')
+            if model == PREFIXES[collection] and ref:
+                brand = info['marca'].strip().upper()
+                detail = info['modelo'].strip().upper() if info['seguro'] else ''
+                parts[0] = ' '.join(filter(None, (model, brand, detail, 'REF', ref)))
+            if parts[3] == 'color-':
+                parts[3] += info['color'].strip().capitalize()
+            self.name_entry.set_text('_'.join(parts) + path.suffix)
+            self.status.set_text('Verifica la marca y el color sugeridos antes de añadir.')
+
+        self.work(analyze, apply)
+        self.status.set_text('Analizando la marca y los colores en este equipo…')
 
     def close_request(self, *_):
         if self.busy:
@@ -147,6 +248,11 @@ class Reviewer:
         pending = self.repo.state.exists()
         self.retry.set_visible(pending)
         self.choose.set_sensitive(not pending and not self.analyzing)
+        self.open_catalog.set_sensitive(not pending and not self.analyzing)
+        self.trash.set_sensitive(not self.analyzing)
+        self.skip_rest.set_sensitive(not self.analyzing and len(self.decisions) < len(self.batch))
+        self.suggest_ai.set_sensitive(not self.analyzing)
+        self.folder_button.set_sensitive(not pending and not self.analyzing)
         self.duplicates.set_sensitive(not pending and not self.analyzing)
         self.removal_count.set_text(f'{len(self.removals)} fotos marcadas para eliminar' if self.removals else '')
         self.inbox.set_sensitive(not pending and not self.analyzing)
@@ -163,7 +269,7 @@ class Reviewer:
         self.finish.set_sensitive(not pending and not self.analyzing and len(self.decisions) == len(self.batch))
 
     def ready(self, photo):
-        return photo.path.parent == self.repo.folder or photo.path in self.reviews
+        return self.in_catalog(photo) or photo.path in self.reviews
 
     def next_ready(self):
         return next((i for i, p in enumerate(self.batch)
@@ -219,24 +325,46 @@ class Reviewer:
                 if not error.matches(Gtk.DialogError.quark(), Gtk.DialogError.DISMISSED):
                     self.status.set_text(f'No se pudieron seleccionar las fotos: {error.message}')
                 return
-            self.load([Path(f.get_path()).resolve() for f in files if f.get_path()])
+            self.load([Path(f.get_path()).resolve() for f in files if f.get_path() and not Path(f.get_path()).is_symlink()])
         dialog.open_multiple(self.win, None, selected)
 
+    def select_folder(self):
+        dialog = Gtk.FileDialog(title='Selecciona una carpeta de fotos', accept_label='Cargar carpeta')
+        dialog.set_initial_folder(Gio.File.new_for_path(str(Path.home() / 'Descargas')))
+
+        def selected(obj, result):
+            try:
+                folder = obj.select_folder_finish(result).get_path()
+            except GLib.Error as error:
+                if not error.matches(Gtk.DialogError.quark(), Gtk.DialogError.DISMISSED):
+                    self.status.set_text(f'No se pudo seleccionar la carpeta: {error.message}')
+                return
+            if folder:
+                self.load_folder(Path(folder))
+            else:
+                self.status.set_text('Elige una carpeta local.')
+
+        dialog.select_folder(self.win, None, selected)
+
     def load_inbox(self):
+        self.load_folder(INBOX)
+
+    def load_folder(self, folder):
         try:
-            paths = [p.resolve() for p in sorted(INBOX.iterdir())
+            paths = [p.resolve() for p in sorted(folder.iterdir())
                      if p.is_file() and not p.is_symlink() and p.suffix.lower() in EXTENSIONS]
         except OSError as error:
-            self.status.set_text(f'No se pudo abrir {INBOX}: {error}')
+            self.status.set_text(f'No se pudo abrir {folder}: {error}')
             return
-        if paths:
-            self.load(paths)
-        else:
-            self.status.set_text(f'No hay fotos en {INBOX}.')
+        if not paths:
+            self.status.set_text(f'No hay fotos en {folder}.')
+            return
+        self.load(paths)
 
     def scan(self):
+        folder = self.repo.folders[self.selected_collection()]
         def read_pairs():
-            pairs = duplicate_pairs(catalog_photos(self.repo.folder))
+            pairs = duplicate_pairs(catalog_photos(folder))
             paths = {p.path for _, _, left, right in pairs for p in (left, right)}
             return pairs, {path: self.added_date(path) for path in paths}
 
@@ -260,7 +388,7 @@ class Reviewer:
         self.status.set_text(f'{len(pairs)} pares para revisar. Las bajas solo se aplican al publicar.')
         if not pairs:
             return
-        win = Gtk.Window(title='Posibles duplicados · compara también las tallas', transient_for=self.win, modal=True)
+        win = Gtk.Window(title='Comparar fotos', transient_for=self.win, modal=True)
         win.set_default_size(950, 600)
         box = column()
         win.set_child(box)
@@ -276,7 +404,7 @@ class Reviewer:
             if photo.path in self.removals:
                 self.removals.pop(photo.path)
             else:
-                self.removals[photo.path] = Decision('delete', photo, photo)
+                self.removals[photo.path] = Decision('delete', photo, photo, collection=photo.path.parent.name)
             self.controls()
             show(0)
 
@@ -302,13 +430,14 @@ class Reviewer:
             position += delta
             _, reason, left, right = pairs[position]
             title.set_text(f'Par {position + 1} de {len(pairs)} · {reason}')
-            for (pic, caption, added, mark), photo in zip(sides, (left, right)):
-                pic.set_filename(str(photo.path))
-                caption.set_text(photo.path.name)
-                added.set_text(dates[photo.path])
-                marked = photo.path in self.removals
+            for (pic, caption, added, mark), item in zip(sides, (left, right)):
+                path = item.path
+                pic.set_filename(str(path))
+                caption.set_text(path.name)
+                added.set_text(dates[path])
+                marked = path in self.removals
                 mark.set_label('Deshacer eliminación' if marked else 'Marcar para eliminar')
-                mark.set_sensitive(marked or not any(d.target and d.target.path == photo.path for d in self.decisions.values()))
+                mark.set_sensitive(marked or not any(d.target and d.target.path == path for d in self.decisions.values()))
             prev.set_sensitive(position > 0)
             following.set_sensitive(position + 1 < len(pairs))
 
@@ -316,18 +445,30 @@ class Reviewer:
         win.present()
 
     def load(self, paths):
+        fallback = self.selected_collection()
+
         def read():
             existing = {p.path for p in self.batch}
             new = []
+            collections = {}
             for path in paths:
                 if path not in existing:
+                    if path.parent in self.repo.folders.values():
+                        collections[path] = path.parent.name
+                    elif path.is_relative_to(self.repo.root):
+                        raise ValueError('Elige fotos de una colección o una carpeta externa al proyecto.')
+                    else:
+                        collections[path] = collection_of(path, fallback)
                     new.append(Photo.read(path))
                     existing.add(path)
-            return self.catalog if self.batch else catalog_photos(self.repo.folder), new
+            catalog = {key: catalog_photos(self.repo.folders[key]) for key in set(collections.values())}
+            return catalog, new, collections
 
         def loaded(result):
-            self.catalog, new = result
+            catalog, new, collections = result
             if new:
+                self.catalog.update(catalog)
+                self.collections.update(collections)
                 self.reviews = {k: v for k, v in self.reviews.items() if k in self.decisions}
                 self.i = len(self.batch)
                 self.batch.extend(new)
@@ -372,8 +513,14 @@ class Reviewer:
 
         def run():
             try:
-                for photo, result in analyze_batch(batch, self.catalog, self.repo.folder, self.stop, previous):
-                    GLib.idle_add(received, photo, result)
+                for key, catalog in self.catalog.items():
+                    group = [p for p in batch if self.collections[p.path] == key]
+                    if key == 'zapatos':
+                        results = analyze_batch(group, catalog, self.repo.folders[key], self.stop, previous)
+                    else:
+                        results = accessory_reviews(group, catalog, key, self.stop, previous)
+                    for photo, result in results:
+                        GLib.idle_add(received, photo, result)
             except Exception as error:
                 GLib.idle_add(finished, str(error))
             else:
@@ -387,7 +534,11 @@ class Reviewer:
     def show_photo(self):
         photo = self.batch[self.i]
         decision = self.decisions.get(photo.path)
-        existing = photo.path.parent == self.repo.folder
+        existing = self.in_catalog(photo)
+        collection = self.collections[photo.path]
+        field = 'TALLAS' if collection == 'zapatos' else 'GÉNERO (Dama, Caballero, Niños, Unisex o UNICA)'
+        self.format.set_text(f'Destino: {COLLECTIONS[collection]} · MODELO_PRECIO_{field}_color-Color.jpg')
+        self.trash.set_visible(not existing)
         self.pictures[0].set_filename(str(photo.path))
         self.captions[0].set_text(photo.path.name)
         ready = self.ready(photo)
@@ -397,7 +548,7 @@ class Reviewer:
         if not ready:
             self.pictures[1].set_paintable(None)
             self.captions[1].set_text('Análisis en curso. Puedes revisar las fotos que ya estén listas.')
-            for widget in (self.zoom_button, self.prev_match, self.next_match, self.retry_ai):
+            for widget in (self.zoom_button, self.prev_match, self.next_match, self.retry_ai, self.swap, self.suggest_ai):
                 widget.set_visible(False)
             self.note.set_text('')
             self.progress.set_text('')
@@ -410,12 +561,13 @@ class Reviewer:
         self.matches, suggestion, note, failed = self.reviews.get(
             photo.path, ([], photo.path.name, 'Edita el nombre del archivo del catálogo.', False))
         self.note.set_text(note)
+        self.suggest_ai.set_visible(not existing and collection != 'zapatos')
         self.retry_ai.set_visible(failed)
         self.j = next((j for j, (_, p) in enumerate(self.matches) if decision and p is decision.target), 0)
         with self.name_entry.handler_block(self.name_handler):
             self.name_entry.set_text(self.drafts.get(photo.path, decision.name if decision and decision.name else suggestion))
         self.buttons['add'].set_visible(not existing)
-        self.buttons['delete'].set_visible(not existing)
+        self.buttons['delete'].set_label('Eliminar del catálogo' if existing else 'Eliminar coincidencia del catálogo')
         self.buttons['replace'].set_label('Renombrar archivo' if existing else ACTIONS['replace'])
         self.buttons['skip'].set_label('Dejar sin cambios' if existing else ACTIONS['skip'])
         self.match(0)
@@ -426,9 +578,11 @@ class Reviewer:
     def match(self, delta):
         self.j += delta
         self.target = None
+        self.swap.set_visible(False)
         if self.matches:
             similarity, other = self.matches[self.j]
-            in_catalog = other.path.parent == self.repo.folder
+            in_catalog = self.in_catalog(other)
+            self.swap.set_visible(not in_catalog)
             if in_catalog and 'variante' not in similarity:
                 self.target = other
             origin = 'Catálogo' if in_catalog else 'Otra foto del lote'
@@ -445,8 +599,9 @@ class Reviewer:
         self.next_match.set_sensitive(self.j + 1 < len(self.matches))
         for key in ('delete', 'replace'):
             self.buttons[key].set_sensitive(self.target is not None)
-        if self.batch[self.i].path.parent == self.repo.folder:
+        if self.in_catalog(self.batch[self.i]):
             self.buttons['replace'].set_sensitive(True)
+            self.buttons['delete'].set_sensitive(True)
 
     def edit_name(self, entry):
         photo = self.batch[self.i]
@@ -457,7 +612,7 @@ class Reviewer:
 
     def zoom(self, pic):
         if pic.get_file():
-            win = Gtk.Window(title=pic.get_file().get_basename(), transient_for=self.win, modal=True)
+            win = Gtk.Window(title=pic.get_file().get_basename(), transient_for=pic.get_root(), modal=True)
             win.set_default_size(900, 700)
             scroll = Gtk.ScrolledWindow()
             scroll.set_child(Gtk.Picture(file=pic.get_file(), can_shrink=False))
@@ -467,9 +622,10 @@ class Reviewer:
     def decide(self, action):
         photo = self.batch[self.i]
         try:
-            name = output_name(photo, self.name_entry.get_text()) if action in ('add', 'replace') else ''
-            target = photo if photo.path.parent == self.repo.folder else self.target
-            decision = Decision(action, photo, target if action in ('replace', 'delete') else None, name)
+            collection = self.collections[photo.path]
+            name = output_name(photo, self.name_entry.get_text(), collection) if action in ('add', 'replace') else ''
+            target = photo if self.in_catalog(photo) else self.target
+            decision = Decision(action, photo, target if action in ('replace', 'delete') else None, name, collection)
             tentative = {**self.decisions, photo.path: decision}
             self.repo.plan([*tentative.values(), *self.removals.values()])
         except (ValueError, OSError) as exc:
@@ -501,7 +657,7 @@ class Reviewer:
         if decisions:
             label(lines, 'Decisiones del revisor')
         for d in decisions:
-            label(lines, description(d))
+            label(lines, f'{COLLECTIONS[d.collection]} · {description(d)}')
         scroll.set_child(lines)
         box.append(scroll)
         if changes:
@@ -529,7 +685,8 @@ class Reviewer:
         win.present()
 
     def done(self, commit):
-        self.batch, self.catalog, self.decisions = [], [], {}
+        self.batch, self.catalog, self.decisions = [], {}, {}
+        self.collections = {}
         self.drafts.clear()
         self.removals.clear()
         self.reviews.clear()

@@ -1,7 +1,7 @@
 import type { Collection, Product } from "@/types/product";
 
 export const photoFolders = {
-  Zapatos: "zapatos", Relojes: "relojes", "Gafas de sol": "gafas", Manillas: "manillas", Combos: "combos",
+  Zapatos: "zapatos", Relojes: "relojes", "Gafas de sol": "gafas", Manillas: "manillas", Combos: "combos", Gorras: "gorras",
 } satisfies Record<Collection, string>;
 
 export function photoUrl(image: string) {
@@ -33,6 +33,7 @@ export function orderMessage(product: Product, color: string | null, size?: numb
   return [
     "¡Hola! Quiero pedir este producto:",
     `${product.collection}: ${product.name}`,
+    ...(product.includesBox ? ["Caja incluida"] : []),
     `Color: ${color ?? "El de la foto"}`,
     ...(size === undefined ? [] : [`Talla EU: ${size}`]),
     `Precio: ${displayPrice(product.price)}`,

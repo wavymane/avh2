@@ -5,7 +5,7 @@ import { Signature, Wordmark } from "@/components/tienda/Brand";
 
 export const metadata = {
   title: "A&V H² — a tu estilo",
-  description: "Explora el catálogo de A&V H²: zapatos, relojes, gafas de sol, manillas y combos de reloj con manilla.",
+  description: "Explora el catálogo de A&V H²: zapatos, relojes, gafas de sol, manillas, combos y gorras.",
 };
 
 export default async function Page() {

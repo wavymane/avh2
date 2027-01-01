@@ -161,7 +161,10 @@ body:focus-within .store-intro { visibility: hidden; }
   }
   .hero-copy { width: 40%; padding: 1.25rem 0 1.25rem 3%; }
   .hero-copy h1 { font-size: min(8.4vw, 6.25rem); margin-block: 1.5vw 2vw; }
-  .collection-strip { grid-template-columns: repeat(6, minmax(0,1fr)); }
+  .collection-strip { grid-template-columns: repeat(7, minmax(0,1fr)); }
+}
+@media (width < 40rem) {
+  .collection-strip button:first-child { grid-column: 1 / -1; flex-direction: row; padding-block: .5rem; }
 }
 @media (min-width: 60rem) {
   .collection-strip { gap: .875rem; }
@@ -248,7 +251,7 @@ button[aria-pressed="true"] { border-color: var(--color-neutral-900); }
     .product-photo:hover img { transform: scale(1.06); }
     a.rounded-full:hover:not(:active) { transform: scale(1.025); }
   }
-  article { animation: fade-in .25s ease-out; }
+  article, .product-photo img { animation: fade-in .2s ease-out; }
   @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 }
 

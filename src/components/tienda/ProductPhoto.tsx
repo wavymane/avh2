@@ -4,22 +4,24 @@ import Image from "next/image";
 import { photoUrl } from "@/data/product-links";
 import { useRef, useState } from "react";
 
-type Props = { filename: string; name: string };
+type Props = { filename: string; name: string; includesBox?: boolean };
 
-export default function ProductPhoto({ filename, name }: Props) {
+export default function ProductPhoto({ filename, name, includesBox }: Props) {
+  const [view, setView] = useState("Reloj");
   const [failed, setFailed] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
-  const src = photoUrl(filename);
-  const alt = name;
+  const src = view === "Reloj" ? photoUrl(filename) : `/caja-cartier/${view === "Caja abierta" ? "abierta" : "cerrada"}.jpeg`;
+  const alt = view === "Reloj" ? name : `${view} incluida con ${name}`;
 
   return (
+    <>
     <div className="relative grid aspect-square place-items-center overflow-hidden bg-neutral-100 text-neutral-900">
       {failed ? <span>Foto no disponible</span> : (
-        <button type="button" aria-label={`Ampliar foto: ${name}`} aria-haspopup="dialog"
+        <button type="button" aria-label={`Ampliar foto: ${alt}`} aria-haspopup="dialog"
           className="product-photo relative h-full w-full cursor-zoom-in focus-visible:-outline-offset-4"
           onClick={() => { setExpanded(true); dialog.current?.showModal(); }}>
-          <Image src={src} alt={alt} fill sizes="(min-width: 1024px) 32vw, (min-width: 640px) 48vw, 100vw"
+          <Image key={src} src={src} alt={alt} fill sizes="(min-width: 1024px) 32vw, (min-width: 640px) 48vw, 100vw"
             className="object-contain" onError={() => setFailed(true)} />
         </button>
       )}
@@ -36,5 +38,17 @@ export default function ProductPhoto({ filename, name }: Props) {
         </div>}
       </dialog>
     </div>
+    {includesBox && <fieldset className="mx-4 mt-3">
+      <legend className="mb-1 text-sm font-medium">Caja incluida</legend>
+      <div className="flex flex-wrap gap-1">
+        {["Reloj", "Caja abierta", "Caja cerrada"].map(label =>
+          <button type="button" key={label} aria-pressed={view === label}
+            onClick={() => { setFailed(false); setView(label); }}
+            className="cursor-pointer rounded-lg border border-neutral-300 px-2 text-xs aria-pressed:bg-neutral-900 aria-pressed:text-white">
+            {label}
+          </button>)}
+      </div>
+    </fieldset>}
+    </>
   );
 }

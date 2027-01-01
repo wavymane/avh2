@@ -29,7 +29,7 @@ function ProductCard({ product }: { product: Product }) {
   const photo = product.colors.find(option => option.name === color)?.image ?? product.image;
   return <article id={`modelo-${product.id}`} tabIndex={-1} className="scroll-mt-32 overflow-hidden rounded-2xl border border-neutral-200 bg-white">
     <div className="relative">
-      <ProductPhoto key={photo} filename={photo} name={color ? `${product.name}, ${color}` : product.name} />
+      <ProductPhoto key={photo} filename={photo} name={color ? `${product.name}, ${color}` : product.name} includesBox={product.includesBox} />
       {product.isNew && <span className="pointer-events-none absolute left-3 top-3 rounded-full bg-(--accent) px-2.5 py-1 text-xs font-semibold text-(--ivory)">Nuevo</span>}
     </div>
     <div className="p-5">
@@ -41,6 +41,7 @@ function ProductCard({ product }: { product: Product }) {
         <h3 className="text-lg font-semibold">{product.name}</h3>
         <span className="text-sm font-medium">{displayPrice(product.price)}</span>
       </div>
+      {product.description && <p className="mt-2 text-sm text-neutral-600">{product.description}</p>}
       {product.colors.length > 0 && <fieldset className="mt-3">
         <legend className="text-sm">Color</legend>
         <div className="mt-2 flex flex-wrap gap-3">{product.colors.map(option =>
@@ -59,6 +60,7 @@ const icons: Record<Collection | "Todo", string> = {
   "Gafas de sol": "M2 10l2-5h2m16 5-2-5h-2M2 10h8v3a4 4 0 0 1-8 0zM14 10h8v3a4 4 0 0 1-8 0zM10 12q2-2 4 0",
   Manillas: "M4 8a9 9 0 1 0 16 0 M4 8a8 4 0 1 0 16 0 8 4 0 1 0-16 0 M12 12v3m-2 2 2-2 2 2-2 2z",
   Combos: "M2 8h20v4H2z M4 12v9h16v-9 M12 8v13 M12 8C1 8 6-4 12 8c6-12 11 0 0 0",
+  Gorras: "M3 14V12a8 8 0 0 1 16 0v2H3Zm8-10q4 3 3 10m0 0 5 4q3 1 3-1l-3-3M3 14l9 4q4 2 7 0M10 3h2",
 };
 
 export default function ProductGrid({ products }: { products: Product[] }) {
@@ -82,6 +84,18 @@ export default function ProductGrid({ products }: { products: Product[] }) {
   </section>;
 }
 
+// Referencias con pantalla digital (incluidas las mixtas) sin «Digital» en su nombre.
+function isDigitalWatch(product: Product) {
+  if (product.collection !== "Relojes") return false;
+  if (/\bDIGITAL\b/i.test(product.name)) return true;
+  const ref = product.name.match(/\bREF ([IR])(\d+)$/);
+  if (!ref) return false;
+  const number = Number(ref[2]);
+  if (ref[1] === "I") return number >= 1 && number <= 38;
+  return (number >= 27 && number <= 35) || (number >= 39 && number <= 43)
+    || (number >= 164 && number <= 173) || (number >= 179 && number <= 185);
+}
+
 function Results({ products }: { products: Product[] }) {
   const { collection, selectCollection, filter, setFilter, sizeFilter, setSizeFilter, brand, setBrand, query } = useCategory();
   const shoes = collection === null || collection === "Zapatos";
@@ -91,6 +105,7 @@ function Results({ products }: { products: Product[] }) {
   const [order, setOrder] = useState("default");
   const [footwearType, setFootwearType] = useState("Todos");
   const [onlyNew, setOnlyNew] = useState(false);
+  const [onlyDigital, setOnlyDigital] = useState(false);
   const [selectedTones, setSelectedTones] = useState<string[]>([]);
   function resetFilters() {
     setFilter("Todos");
@@ -98,6 +113,7 @@ function Results({ products }: { products: Product[] }) {
     setBrand("");
     setFootwearType("Todos");
     setOnlyNew(false);
+    setOnlyDigital(false);
     setSelectedTones([]);
     setOrder("default");
   }
@@ -107,7 +123,9 @@ function Results({ products }: { products: Product[] }) {
   const availableSizes = (product: Product) => product.variants.filter(v => v.stock > 0).map(v => v.size);
   const sizes = [...new Set(products.flatMap(availableSizes))].sort((a, b) => a - b);
   const matchingProducts = products.filter(product => {
-    const text = searchText(`${product.collection} ${product.name} ${product.brand} ${product.category ?? ""}`);
+    const digital = isDigitalWatch(product);
+    if (onlyDigital && !digital) return false;
+    const text = searchText(`${product.collection} ${product.name} ${product.brand} ${product.category ?? ""}${digital ? " digitales" : ""}`);
     return (footwearType === "Todos" || product.footwearType === footwearType)
       && (!onlyNew || product.isNew) && terms.every(term => text.includes(term)) && (filter === "Todos" || product.category === filter)
       && (!brand || product.brand === brand) && matchesSizes(availableSizes(product), sizeFilter);
@@ -145,6 +163,13 @@ function Results({ products }: { products: Product[] }) {
     {shoes && guide && <SizeGuide sizes={sizes} />}
     <FilterBar count={visible.length} onReset={resetFilters}>
       {products.some(product => product.category) && <CategoryFilter />}
+      {(collection === null || collection === "Relojes") &&
+        <label className="flex min-h-10 cursor-pointer items-center justify-between gap-3 rounded-lg border border-neutral-300 px-3 py-2 font-medium hover:border-(--brass)">
+          Relojes digitales
+          <input type="checkbox" checked={onlyDigital} aria-controls="resultados"
+            className="size-5 cursor-pointer accent-(--accent)"
+            onChange={event => setOnlyDigital(event.target.checked)} />
+        </label>}
       {shoes && <>
       <label>Tipo de calzado
         <select className={selectStyle} value={footwearType} onChange={event => setFootwearType(event.target.value)}>

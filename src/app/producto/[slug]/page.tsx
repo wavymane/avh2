@@ -46,11 +46,12 @@ export default async function ProductPage(props: Props) {
   return <main className="mx-auto max-w-4xl px-4 py-6">
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, "\\u003c") }} />
     <article className="grid overflow-hidden rounded-2xl border border-neutral-200 bg-white md:grid-cols-2 md:items-center">
-      <ProductPhoto filename={image} name={name} />
+      <div><ProductPhoto filename={image} name={name} includesBox={product.includesBox} /></div>
       <div className="p-5 md:p-8">
         <p className="text-sm text-neutral-600">{product.collection}{product.category && ` · ${product.category}`}</p>
         <h1 className="mt-2 text-2xl font-semibold">{product.name}</h1>
         <p className="mt-2 text-xl">{displayPrice(product.price)}</p>
+        {product.description && <p className="mt-2 text-sm">{product.description}</p>}
         {color && <p className="mt-4 text-sm">Color: {color}</p>}
         <SizeSelector product={product} color={color} />
       </div>

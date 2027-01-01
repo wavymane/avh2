@@ -3,6 +3,8 @@
 Memoria del proyecto entre sesiones. Máximo ~v50 líneas: resume o elimina 10 que ya no aporte.
 
 ## Estado actual
+— Swatch R051–R054 son combos de caballero ($85.000 × 1,8). Relojes sin género indicado se muestran como Unisex. Los infantiles y digitales marcados `Niños` mantienen su categoría.
+— Revisor: `vision.py` valida las respuestas y la caché. Si la IA devuelve datos incompletos o falla la conexión, hace hasta tres intentos por foto (512/768/1024 tokens) sin repetir los análisis correctos.
 — Dominio oficial y enlaces de pedidos: https://avh2.vercel.app. Proyecto Vercel `avh2`, producción desde `develop`.
 — Intro de 1 s en el layout compartido (`Brand.tsx` y `globals.css`): se reproduce al abrir o recargar, no al filtrar. Portada `public/portada.webp` compuesta con fotos del catálogo y accesos a las cinco colecciones en `ProductGrid.tsx`.
 — WhatsApp: `product-links.ts` arma el pedido y la URL por producto y color. `/producto/[slug]/` exporta Open Graph y JSON-LD. `product-pages.ts` genera miniaturas JPEG de 600 × 600 con sharp al compilar; no versionarlas. Validar en WhatsApp después de publicar.
@@ -13,7 +15,7 @@ Memoria del proyecto entre sesiones. Máximo ~v50 líneas: resume o elimina 10 q
 — Para nuevas fotos del mismo modelo y color, la última sustituye las anteriores: conservar su precio y sus tallas exactas, sin unir rangos. En el lote del 18 de diciembre, Shox R4 1113 H blanco/azul quedó en 40–44 y Superstar 685 D en 36 y 37.
 — Lote del 17 de diciembre: nueve fotos renombradas con color. Vans Hylane tiene solo tallas 39 y 42; se conservaron las dos fotos de New Balance 9060 695 H (36–44 y 40–44).
 — Inicio: menú izquierdo (A&V H² y «a tu estilo» en horizontal, Cormorant Garamond y Allura, colecciones y tema), búsqueda y filtros en tiempo real a la derecha. Paneles de 180 ms y cambio de tema de 140 ms. Paleta marfil, azul marino, dorado y verde.
-— A&V H²: carpeta `~/Proyectos/avh2`, GitHub `wavymane/avh2`. Formato `TIPO MODELO REF ID_PRECIO_Dama|Caballero|Unisex|Niños|UNICA_color-Tono.jpeg`. `salePrice` en `products.ts` calcula `Product.price` en COP: zapatos y combos ×1,8; manillas ×1,3; gafas e infantiles ×1,5; relojes de dama ×1,4. Los otros relojes, incluidos los 33 digitales de niño, conservan el valor del archivo.
+— A&V H²: carpeta `~/Proyectos/avh2`, GitHub `wavymane/avh2`. Formato `TIPO MODELO REF ID_PRECIO_Dama|Caballero|Unisex|Niños|UNICA_color-Tono.jpeg`. `salePrice` en `products.ts` calcula `Product.price` en COP: zapatos y combos (incluidos Invicta R008–R011) ×1,8; manillas ×1,3; gafas e infantiles ×1,5; relojes de adulto base + $40.000; digitales de niño base + $5.000.
 — Lote de siete fotos del 16 de diciembre: las referencias 144 D y 425 D quedaron como Alexander McQueen Oversized; Puma 475 H conserva `REF` porque no se confirmó el modelo exacto.
 — Se conservaron las ocho fotos de Adidas Fashion Dama con la identificación LK del proveedor y sus colores en una ficha propia. Nike REF 358 H y REF 362 H conservan su referencia y tallas 40–44.
 — En «Todo el catálogo» y «Zapatos» se muestran «Para quién», tipo de calzado, talla exacta o rango y guía de tallas. Ocultarlos solo en las colecciones de accesorios.

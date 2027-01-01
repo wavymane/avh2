@@ -26,7 +26,7 @@ function salePrice(base: string, collection: Collection, model: string, category
     case "Relojes":
       // Los digitales de niño comparten categoría con los infantiles, pero no el margen.
       if (/^infantil\b/i.test(model)) return Math.round(price * 1.5);
-      return category === "Mujer" ? Math.round(price * 1.4) : price;
+      return price + (category === "Niños" ? 5_000 : 40_000);
   }
 }
 
@@ -90,7 +90,7 @@ export async function getProducts(): Promise<Product[]> {
     const { name, priceText, sizeText, color, key } = photoDetails(filename);
     const shoes = collection === "Zapatos";
     const model = shoes ? name : name.replace(/^(?:combos?|reloj(?:es)?|gafas?(?: de sol)?|manillas?|pulseras?)\s+/i, "");
-    const category = shoes ? null : accessoryCategory(sizeText);
+    const category = shoes ? null : accessoryCategory(sizeText) ?? (collection === "Relojes" ? "Unisex" : null);
     const entry: Product = products.get(key) ?? {
       id: key.replace(/\s/g, "-"),
       isNew: additions.has(key),

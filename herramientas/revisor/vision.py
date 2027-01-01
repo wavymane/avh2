@@ -1,6 +1,7 @@
 """Búsqueda CLIP y verificación visual local para el revisor."""
 import base64
 import hashlib
+from http.client import IncompleteRead
 from contextlib import contextmanager, ExitStack, closing
 import io
 import json
@@ -220,18 +221,37 @@ def local_server():
                     server.kill()
 
 
-def ask(photos, server):
+VERDICTS = ('igual', 'variante', 'duda', 'distinto')
+
+
+def parse_answer(text, count):
+    if not isinstance(text, str):
+        raise ValueError('Falta la respuesta de la IA.')
+    result = json.loads(text)
+    if (not isinstance(result, dict) or not isinstance(result.get('seguro'), bool)
+            or not all(isinstance(result.get(k), str) for k in ('marca', 'modelo', 'color'))
+            or not all(result.get(f'foto{i}') in VERDICTS for i in range(1, count))):
+        raise ValueError('Faltan datos válidos en la respuesta de la IA.')
+    return result
+
+
+class AnalysisStopped(Exception):
+    pass
+
+
+def ask(photos, server, stop):
     client, host = server
     fields_schema = {
         'marca': {'type': 'string'}, 'modelo': {'type': 'string'},
         'seguro': {'type': 'boolean'}, 'color': {'type': 'string'},
     }
     for i in range(1, len(photos)):
-        fields_schema[f'foto{i}'] = {'type': 'string', 'enum': ['igual', 'variante', 'duda', 'distinto']}
+        fields_schema[f'foto{i}'] = {'type': 'string', 'enum': VERDICTS}
     payload = {
         'model': MODEL, 'stream': False, 'keep_alive': '3m',
-        'options': {'temperature': 0, 'num_ctx': 2048, 'num_predict': 300},
-        'format': {'type': 'object', 'properties': fields_schema, 'required': list(fields_schema)},
+        'options': {'temperature': 0, 'num_ctx': 4096},
+        'format': {'type': 'object', 'properties': fields_schema, 'required': list(fields_schema),
+                   'additionalProperties': False},
         'images': [encoded(photos)],
         'prompt': (
             'Identifica SOLO el calzado de la foto grande 0 a la izquierda. Ignora fondo, caja, manos y texto externo. '
@@ -244,13 +264,37 @@ def ask(photos, server):
             'pero faltan detalles. Si solo coincide marca, estilo o color usa distinto. No inventes referencias.'
         ),
     }
-    request = urllib.request.Request(f'http://{host}/api/generate', json.dumps(payload).encode(),
-                                     {'Content-Type': 'application/json'})
-    try:
-        with client.open(request, timeout=180) as response:
-            return json.loads(json.load(response)['response'])
-    except urllib.error.HTTPError as error:
-        raise RuntimeError(json.load(error).get('error', str(error))) from error
+    prompt = payload['prompt']
+    for attempt, limit in enumerate((512, 768, 1024)):
+        if stop.is_set() or (attempt and stop.wait(.5 * attempt)):
+            raise AnalysisStopped()
+        payload['options']['num_predict'] = limit
+        if attempt:
+            # Con temperatura cero, repetir la misma petición puede repetir el mismo corte.
+            payload['prompt'] = prompt + (
+                ' Devuelve solo el JSON completo, sin explicaciones ni repeticiones. '
+                'Escribe cada color visible una sola vez.'
+            )
+        request = urllib.request.Request(f'http://{host}/api/generate', json.dumps(payload).encode(),
+                                         {'Content-Type': 'application/json'})
+        try:
+            with client.open(request, timeout=180) as response:
+                data = json.load(response)
+            if not isinstance(data, dict) or data.get('done') is False or data.get('done_reason') == 'length':
+                raise ValueError('Respuesta incompleta.')
+            return parse_answer(data.get('response'), len(photos))
+        except urllib.error.HTTPError as error:
+            error.close()
+            if error.code == 404:
+                raise RuntimeError('No se encontró el modelo de IA local. Revisa su instalación.') from error
+            if error.code < 500 and error.code not in (408, 429):
+                raise RuntimeError('La IA local no pudo procesar esta foto. Revisa el archivo.') from error
+            reason = 'La IA local no pudo completar el análisis'
+        except (OSError, IncompleteRead):
+            reason = 'Se interrumpió la comunicación con la IA local'
+        except ValueError:
+            reason = 'La IA devolvió datos incompletos o inválidos'
+    raise RuntimeError(f'{reason} tras 3 intentos. Pulsa «Reintentar análisis» o completa el nombre manualmente.')
 
 
 class NeedsVision(Exception):
@@ -294,12 +338,15 @@ def analyze_batch(batch, catalog, folder, stop, previous=()):
             key = hashlib.sha256((MODEL + ':v1:' + ''.join(p.file_hash for p in photos)).encode()).hexdigest()
             cached = db.execute('SELECT answer FROM results WHERE key=?', (key,)).fetchone()
             if cached:
-                return json.loads(cached[0])
+                try:
+                    return parse_answer(cached[0], len(photos))
+                except ValueError:
+                    pass  # Solo sustituir la entrada dañada cuando haya una respuesta válida.
             if quick:
                 raise NeedsVision()
             if server is None:
                 server = stack.enter_context(local_server())
-            result = ask(photos, server)
+            result = ask(photos, server, stop)
             with db:
                 db.execute('INSERT OR REPLACE INTO results VALUES (?,?)', (key, json.dumps(result)))
             return result
@@ -312,6 +359,8 @@ def analyze_batch(batch, catalog, folder, stop, previous=()):
                     review = (*compare(photo, others, folder, vectors, answer, distances, exact_matches[photo]), False)
                 except NeedsVision:
                     continue
+                except AnalysisStopped:
+                    return
                 except Exception as error:
                     review = (exact_matches[photo], photo.path.name, f'Requiere revisión manual: {error}', True)
                 pending.remove(photo)

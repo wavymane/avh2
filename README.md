@@ -43,7 +43,7 @@ La colección depende de la carpeta en `public/`: `zapatos/`, `gafas/`, `relojes
 | `TIMBERLAND 447D_80000_36,37,40-44.jpg` | Tallas 36 y 37, más el rango 40–44. No ofrece 38 ni 39. |
 | `NIKE SKATE Hombre_75000_40-44_color-Blanco con negro con rojo.jpg` | Variante tricolor. Se agrupa con las demás fotos `_color-…` del mismo modelo y precio base. |
 
-**Precio de venta:** escribe el precio base como entero, sin `$`, puntos ni comas. [`salePrice`](src/data/products.ts) aplica ×1,8 a zapatos y combos, ×1,3 a manillas, ×1,5 a gafas y relojes `RELOJ INFANTIL`, y ×1,4 a relojes de `Dama`. Los demás relojes, incluidos los digitales de niño, conservan el precio base. Sin precio (`MODELO__36-39.jpg`) aparece «Precio por confirmar».
+**Precio de venta:** escribe el precio base como entero, sin `$`, puntos ni comas. [`salePrice`](src/data/products.ts) aplica ×1,8 a zapatos y combos, ×1,3 a manillas y ×1,5 a gafas y relojes `RELOJ INFANTIL`. Al precio base se suman $5.000 para los digitales de niño y $40.000 para los relojes de adulto. Sin precio (`MODELO__36-39.jpg`) aparece «Precio por confirmar».
 
 **Fotos y colores:** usa ` con ` para combinar tonos, nunca `/` en el archivo. Los colores de las muestras están definidos en [`ColorSwatch.tsx`](src/components/tienda/ColorSwatch.tsx); añade allí cualquier tono nuevo. Una foto sin el sufijo `_color-…` mantiene su propia ficha. Si necesitas fichas independientes para dos rangos, distingue el modelo en el nombre (por ejemplo, `NEW BALANCE 1300` y `NEW BALANCE 1300 Hombre`). La lectura de archivos, tallas y categorías está en [`src/data/products.ts`](src/data/products.ts).
 

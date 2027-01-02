@@ -4,7 +4,7 @@ const accessories = [
   "Bvlgari", "Cartier", "Casio", "Chanel", "Diray", "TAG Heuer", "Guess", "Hublot", "iTaiTek",
   "Richard Mille", "Rolex", "Tommy Hilfiger", "Tous", "Lacoste", "Emporio Armani", "Fendi",
   "Versace", "Gucci", "Dior", "Diesel", "Alo", "Off-White", "Superdry", "Porsche", "Oakley",
-  "Oakland Athletics", "Chicago White Sox", "New York Yankees",
+  "Oakland Athletics", "Chicago White Sox", "New York Yankees", "Chicago Cubs", "Curren",
 ];
 
 const aliases: Record<string, string[]> = {

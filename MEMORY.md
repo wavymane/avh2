@@ -3,12 +3,14 @@
 Memoria del proyecto entre sesiones. Máximo ~v50 líneas: resume o elimina 10 que ya no aporte.
 
 ## Estado actual
-— Revisor: «Cargar carpeta…» abre todas las imágenes de la carpeta elegida. Las numeradas `01 Iguales 1 - …` o `13 Comparar 1 - …` se ven por pares en modo lectura, sin análisis de calzado.
+— 1059 productos tras importar C021 y R387–R399. Las 14 fotos restantes de ambas carpetas `Posible igualdad AVH2` ya están en el catálogo. No volver a importar ni añadir los collages.
+— Revisor: «Añadir al catálogo local» copia de inmediato, confirma y evita duplicados exactos en la colección. «Revisar y publicar» aplica reemplazos y bajas y sube el proyecto entero a develop. La papelera local requiere confirmación. En accesorios usar género en lugar de tallas y «Sugerir con IA» para marca y color.
 — Swatch R051–R054 son combos de caballero ($85.000 × 1,8). Relojes sin género indicado se muestran como Unisex. Los infantiles y digitales marcados `Niños` mantienen su categoría.
 — Revisor: `vision.py` valida las respuestas y la caché. Si la IA devuelve datos incompletos o falla la conexión, hace hasta tres intentos por foto (512/768/1024 tokens) sin repetir los análisis correctos.
 — Dominio oficial y enlaces de pedidos: https://avh2.vercel.app. Proyecto Vercel `avh2`, producción desde `develop`.
 — Intro de 1 s al abrir o recargar. Portada `public/portada.webp` y seis colecciones en `ProductGrid.tsx`.
-— 1 de enero: 207 relojes y 69 gorras nuevos. `Descargas/Comparar AVH2/` reúne 104 fotos en 50 grupos y `comparar.html`. Cartier R074–R080 con `_caja-cartier` incluyen caja abierta y cerrada; `_digital-alarma` muestra las funciones del reloj. El filtro «Relojes digitales» incluye mixtos y referencias verificadas; usar DIGITAL en nombres nuevos con pantalla digital.
+— 1 de enero: seis relojes sueltos R250–R255 y 47 fichas de `Descargas/Comparar AVH2/` (R256–R271 y GO070–GO100). Se copió una sola toma de los grupos 38–40. No volver a importar la carpeta.
+— Cartier R074–R080 con `_caja-cartier` incluyen caja abierta y cerrada; `_digital-alarma` muestra las funciones del reloj. El filtro «Relojes digitales» incluye mixtos y referencias verificadas; usar DIGITAL en nombres nuevos con pantalla digital.
 — WhatsApp: `product-links.ts` arma el pedido y la URL por producto y color. `/producto/[slug]/` exporta Open Graph y JSON-LD. `product-pages.ts` genera miniaturas JPEG de 600 × 600 con sharp al compilar; no versionarlas. Validar en WhatsApp después de publicar.
 — Revisor: «Cargar renombradas» lee `~/Descargas/catalogo/renombradas/` en lote, con caché CLIP/Qwen3-VL en `~/.local/share/revisor-tenis/` y un Ollama privado por lote. Reutiliza el ejecutable y ONNX Runtime de Nexo. Las sugerencias para REF son editables; nunca deducir precio o tallas por IA.
 — Revisor Linux: `python3 herramientas/revisor/revisar.py`. «Revisar y publicar» incluye todo el proyecto, incluso sin lote. «Buscar duplicados» compara varias vistas y muestra la fecha de alta de cada foto en Git, siguiendo renombrados. Las bajas se marcan manualmente.

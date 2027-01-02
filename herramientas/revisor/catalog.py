@@ -149,6 +149,8 @@ class Decision:
 
     def description(self):
         new = self.source.path.name
+        if self.action == 'saved':
+            return f'Guardada en el catálogo local: {self.name}'
         if self.action == 'skip':
             return f'Omitir: {new}'
         if self.action == 'delete':
@@ -214,6 +216,26 @@ class Repository:
                     raise ValueError(f'Dos decisiones afectan a {path.name}. Revisa el lote.')
                 touched[path] = d
         return touched, writes
+
+    def save_addition(self, decision):
+        if decision.action != 'add' or decision.target is not None:
+            raise ValueError('Solo se pueden guardar altas nuevas.')
+        _, writes = self.plan([decision])
+        dest, source = next(iter(writes.items()))
+        for path in dest.parent.iterdir():
+            if (path.suffix.lower() in EXTENSIONS and not path.is_symlink() and path.is_file()
+                    and path.stat().st_size == source.stat().st_size and digest(path) == decision.source.file_hash):
+                raise ValueError(f'Esta foto ya está en el catálogo local: {path.name}')
+        # El enlace publica la copia completa sin sobrescribir un destino creado en paralelo.
+        with tempfile.NamedTemporaryFile(dir=dest.parent) as tmp:
+            with source.open('rb') as stream:
+                shutil.copyfileobj(stream, tmp)
+            tmp.flush()
+            if digest(Path(tmp.name)) != decision.source.file_hash:
+                raise ValueError('La foto cambió durante la copia.')
+            os.fchmod(tmp.fileno(), 0o644)
+            os.link(tmp.name, dest)
+        return dest
 
     def preview(self, decisions):
         self.branch_check()
